@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -28,6 +29,27 @@ class ApiClient {
     final value = await _send(
       () => _httpClient.get(requestUri, headers: _headers(headers)),
     );
+    return _asMap(value);
+  }
+
+
+  Future<Map<String, dynamic>> uploadPhoto({
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final request = http.MultipartRequest(
+      'POST',
+      config.resolve('/storage/photos'),
+    )
+      ..headers['Accept'] = 'application/json'
+      ..files.add(
+        http.MultipartFile.fromBytes('photo', bytes, filename: filename),
+      );
+
+    final value = await _send(() async {
+      final streamed = await _httpClient.send(request);
+      return http.Response.fromStream(streamed);
+    });
     return _asMap(value);
   }
 

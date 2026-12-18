@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../../core/network/api_client.dart';
 import '../models/create_name_card_request.dart';
 import '../models/name_card.dart';
@@ -13,6 +15,29 @@ class NameCardRepository {
         .whereType<Map<String, dynamic>>()
         .map(NameCard.fromJson)
         .toList(growable: false);
+  }
+
+  Future<List<NameCard>> search(String query) async {
+    final response = await _apiClient.getList(
+      '/name-cards',
+      queryParameters: {'q': query.trim()},
+    );
+    return response
+        .whereType<Map<String, dynamic>>()
+        .map(NameCard.fromJson)
+        .toList(growable: false);
+  }
+
+  Future<String> uploadPhoto(Uint8List bytes, String filename) async {
+    final response = await _apiClient.uploadPhoto(
+      bytes: bytes,
+      filename: filename,
+    );
+    final path = response['photo_path']?.toString();
+    if (path == null || path.isEmpty) {
+      throw const FormatException('The server did not return a photo path.');
+    }
+    return path;
   }
 
   Future<List<NameCard>> listArchive() async {

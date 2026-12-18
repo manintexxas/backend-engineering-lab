@@ -35,29 +35,15 @@ type rowScanner interface {
 func scanNameCard(row rowScanner) (*service.NameCard, error) {
 	var card service.NameCard
 	var photoPath sql.NullString
-
 	err := row.Scan(
-		&card.UUID,
-		&card.ProgramID,
-		&card.Name,
-		&card.DateOfBirth,
-		&card.Address,
-		&card.Gender,
-		&card.HeightCM,
-		&card.WeightKG,
-		&card.Race,
-		&card.Quote,
-		&photoPath,
-		&card.CreatedAt,
-		&card.ExpiresAt,
-		&card.RenewalCount,
-		&card.LastRenewedAt,
-		&card.DeletedAt,
+		&card.UUID, &card.ProgramID, &card.Name, &card.DateOfBirth, &card.Address,
+		&card.Gender, &card.HeightCM, &card.WeightKG, &card.Race, &card.Quote,
+		&photoPath, &card.CreatedAt, &card.ExpiresAt, &card.RenewalCount,
+		&card.LastRenewedAt, &card.DeletedAt,
 	)
 	if err != nil {
 		return nil, err
 	}
-
 	card.PhotoPath = photoPath.String
 	return &card, nil
 }
@@ -73,21 +59,13 @@ func (r *Repository) Create(ctx context.Context, card *service.NameCard) (*servi
 	if card == nil {
 		return nil, ErrNameCardNil
 	}
-
-	query := `
-		INSERT INTO name_cards (
-			program_id, name, date_of_birth, address, gender,
-			height_cm, weight_kg, race, quote, photo_path
-		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-		RETURNING ` + nameCardColumns
-
+	query := `INSERT INTO name_cards (
+		program_id, name, date_of_birth, address, gender, height_cm, weight_kg, race, quote, photo_path
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ` + nameCardColumns
 	row := r.db.QueryRowContext(
-		ctx, query,
-		card.ProgramID, card.Name, card.DateOfBirth, card.Address, card.Gender,
-		card.HeightCM, card.WeightKG, card.Race, card.Quote, card.PhotoPath,
+		ctx, query, card.ProgramID, card.Name, card.DateOfBirth, card.Address,
+		card.Gender, card.HeightCM, card.WeightKG, card.Race, card.Quote, card.PhotoPath,
 	)
-
 	created, err := scanNameCard(row)
 	if err != nil {
 		return nil, wrapRepositoryError(ErrCreateNameCard, err)
@@ -95,15 +73,8 @@ func (r *Repository) Create(ctx context.Context, card *service.NameCard) (*servi
 	return created, nil
 }
 
-// GetByProgramID also returns archived cards so their state and recovery action
-// can be displayed in the management workspace.
 func (r *Repository) GetByProgramID(ctx context.Context, id service.ProgramID) (*service.NameCard, error) {
-	query := `
-		SELECT ` + nameCardColumns + `
-		FROM name_cards
-		WHERE program_id = $1
-	`
-
+	query := `SELECT ` + nameCardColumns + ` FROM name_cards WHERE program_id = $1`
 	card, err := scanNameCard(r.db.QueryRowContext(ctx, query, id))
 	if err != nil {
 		return nil, wrapRepositoryError(ErrGetNameCard, err)
@@ -111,38 +82,34 @@ func (r *Repository) GetByProgramID(ctx context.Context, id service.ProgramID) (
 	return card, nil
 }
 
-// List returns cards which are not archived and have not passed their
-// seven-day post-expiry renewal window.
 func (r *Repository) List(ctx context.Context) ([]service.NameCard, error) {
-	query := `
-		SELECT ` + nameCardColumns + `
-		FROM name_cards
-		WHERE deleted_at IS NULL
-		  AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
-		ORDER BY created_at DESC
-	`
+	query := `SELECT ` + nameCardColumns + ` FROM name_cards
+		WHERE deleted_at IS NULL AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
+		ORDER BY created_at DESC`
 	return r.queryCards(ctx, query, ErrListNameCards)
 }
 
-// ListArchive returns manually archived cards and cards which have reached
-// the end of their post-expiry renewal window.
+func (r *Repository) Search(ctx context.Context, term string) ([]service.NameCard, error) {
+	query := `SELECT ` + nameCardColumns + ` FROM name_cards
+		WHERE deleted_at IS NULL AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
+		AND (name ILIKE '%' || $1 || '%' OR program_id ILIKE '%' || $1 || '%')
+		ORDER BY created_at DESC`
+	return r.queryCardsWithArgs(ctx, query, ErrListNameCards, term)
+}
+
 func (r *Repository) ListArchive(ctx context.Context) ([]service.NameCard, error) {
-	query := `
-		SELECT ` + nameCardColumns + `
-		FROM name_cards
-		WHERE deleted_at IS NOT NULL
-		   OR CURRENT_TIMESTAMP >= expires_at + INTERVAL '7 days'
-		ORDER BY COALESCE(deleted_at, expires_at) DESC, created_at DESC
-	`
+	query := `SELECT ` + nameCardColumns + ` FROM name_cards
+		WHERE deleted_at IS NOT NULL OR CURRENT_TIMESTAMP >= expires_at + INTERVAL '7 days'
+		ORDER BY COALESCE(deleted_at, expires_at) DESC, created_at DESC`
 	return r.queryCards(ctx, query, ErrListNameCards)
 }
 
-func (r *Repository) queryCards(
-	ctx context.Context,
-	query string,
-	operationErr error,
-) ([]service.NameCard, error) {
-	rows, err := r.db.QueryContext(ctx, query)
+func (r *Repository) queryCards(ctx context.Context, query string, operationErr error) ([]service.NameCard, error) {
+	return r.queryCardsWithArgs(ctx, query, operationErr)
+}
+
+func (r *Repository) queryCardsWithArgs(ctx context.Context, query string, operationErr error, args ...any) ([]service.NameCard, error) {
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, wrapRepositoryError(operationErr, err)
 	}
@@ -162,36 +129,20 @@ func (r *Repository) queryCards(
 	return cards, nil
 }
 
-// Update changes editable member information.
 func (r *Repository) Update(ctx context.Context, card *service.NameCard) (*service.NameCard, error) {
 	if card == nil {
 		return nil, ErrNameCardNil
 	}
-
-	query := `
-		UPDATE name_cards
-		SET
-			name = $1,
-			date_of_birth = $2,
-			address = $3,
-			gender = $4,
-			height_cm = $5,
-			weight_kg = $6,
-			race = $7,
-			quote = $8,
-			photo_path = $9
-		WHERE program_id = $10
-		  AND deleted_at IS NULL
-		  AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
+	query := `UPDATE name_cards SET
+		name = $1, date_of_birth = $2, address = $3, gender = $4,
+		height_cm = $5, weight_kg = $6, race = $7, quote = $8, photo_path = $9
+		WHERE program_id = $10 AND deleted_at IS NULL
+		AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
 		RETURNING ` + nameCardColumns
-
 	row := r.db.QueryRowContext(
-		ctx, query,
-		card.Name, card.DateOfBirth, card.Address, card.Gender,
-		card.HeightCM, card.WeightKG, card.Race, card.Quote,
-		card.PhotoPath, card.ProgramID,
+		ctx, query, card.Name, card.DateOfBirth, card.Address, card.Gender,
+		card.HeightCM, card.WeightKG, card.Race, card.Quote, card.PhotoPath, card.ProgramID,
 	)
-
 	updated, err := scanNameCard(row)
 	if err != nil {
 		return nil, wrapRepositoryError(ErrUpdateNameCard, err)
@@ -200,18 +151,11 @@ func (r *Repository) Update(ctx context.Context, card *service.NameCard) (*servi
 }
 
 func (r *Repository) Renew(ctx context.Context, id service.ProgramID) (*service.NameCard, error) {
-	query := `
-		UPDATE name_cards
-		SET
-			expires_at = CURRENT_TIMESTAMP + INTERVAL '7 days',
-			renewal_count = renewal_count + 1,
-			last_renewed_at = CURRENT_TIMESTAMP
-		WHERE program_id = $1
-		  AND deleted_at IS NULL
-		  AND expires_at <= CURRENT_TIMESTAMP
-		  AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
+	query := `UPDATE name_cards SET expires_at = CURRENT_TIMESTAMP + INTERVAL '7 days',
+		renewal_count = renewal_count + 1, last_renewed_at = CURRENT_TIMESTAMP
+		WHERE program_id = $1 AND deleted_at IS NULL AND expires_at <= CURRENT_TIMESTAMP
+		AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
 		RETURNING ` + nameCardColumns
-
 	renewed, err := scanNameCard(r.db.QueryRowContext(ctx, query, id))
 	if err != nil {
 		return nil, wrapRepositoryError(ErrRenewNameCard, err)
@@ -220,14 +164,10 @@ func (r *Repository) Renew(ctx context.Context, id service.ProgramID) (*service.
 }
 
 func (r *Repository) Archive(ctx context.Context, id service.ProgramID) (*service.NameCard, error) {
-	query := `
-		UPDATE name_cards
-		SET deleted_at = CURRENT_TIMESTAMP
-		WHERE program_id = $1
-		  AND deleted_at IS NULL
-		  AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
+	query := `UPDATE name_cards SET deleted_at = CURRENT_TIMESTAMP
+		WHERE program_id = $1 AND deleted_at IS NULL
+		AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
 		RETURNING ` + nameCardColumns
-
 	archived, err := scanNameCard(r.db.QueryRowContext(ctx, query, id))
 	if err != nil {
 		return nil, wrapRepositoryError(ErrArchiveNameCard, err)
@@ -236,15 +176,11 @@ func (r *Repository) Archive(ctx context.Context, id service.ProgramID) (*servic
 }
 
 func (r *Repository) Recover(ctx context.Context, id service.ProgramID) (*service.NameCard, error) {
-	query := `
-		UPDATE name_cards
-		SET deleted_at = NULL
-		WHERE program_id = $1
-		  AND deleted_at IS NOT NULL
-		  AND CURRENT_TIMESTAMP < deleted_at + INTERVAL '7 days'
-		  AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
+	query := `UPDATE name_cards SET deleted_at = NULL
+		WHERE program_id = $1 AND deleted_at IS NOT NULL
+		AND CURRENT_TIMESTAMP < deleted_at + INTERVAL '7 days'
+		AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
 		RETURNING ` + nameCardColumns
-
 	recovered, err := scanNameCard(r.db.QueryRowContext(ctx, query, id))
 	if err != nil {
 		return nil, wrapRepositoryError(ErrRecoverNameCard, err)

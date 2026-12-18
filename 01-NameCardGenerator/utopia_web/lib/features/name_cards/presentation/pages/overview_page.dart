@@ -3,6 +3,7 @@ import 'package:universal_design_system/uds.dart';
 
 import '../../data/models/name_card.dart';
 import '../../data/repositories/name_card_repository.dart';
+import '../widgets/auth_anchored_dialog.dart';
 import '../widgets/edit_name_card_dialog.dart';
 import '../widgets/name_card_list_tile.dart';
 import '../widgets/workspace_section.dart';
@@ -14,7 +15,6 @@ class OverviewPage extends StatefulWidget {
     required this.onOpenCard,
     required this.onCreate,
   });
-
   final NameCardRepository repository;
   final ValueChanged<String> onOpenCard;
   final VoidCallback onCreate;
@@ -24,43 +24,39 @@ class OverviewPage extends StatefulWidget {
 }
 
 class _OverviewData {
-  const _OverviewData({required this.active, required this.archive});
-
+  const _OverviewData(this.active, this.archive);
   final List<NameCard> active;
   final List<NameCard> archive;
+  List<NameCard> get all => [...active, ...archive];
+  int count(NameCardState state) =>
+      all.where((card) => card.stateAt() == state).length;
 }
 
 class _OverviewPageState extends State<OverviewPage> {
-  late Future<_OverviewData> _overviewFuture;
+  late Future<_OverviewData> _future;
 
   @override
   void initState() {
     super.initState();
-    _overviewFuture = _load();
+    _future = _load();
   }
 
   Future<_OverviewData> _load() async {
-    final results = await Future.wait([
+    final values = await Future.wait([
       widget.repository.list(),
       widget.repository.listArchive(),
     ]);
-    return _OverviewData(active: results[0], archive: results[1]);
+    return _OverviewData(values[0], values[1]);
   }
 
-  void _reload() {
-    setState(() => _overviewFuture = _load());
-  }
+  void _reload() => setState(() => _future = _load());
 
-  Future<void> _editCard(NameCard card) async {
-    final updated = await showDialog<NameCard>(
+  Future<void> _edit(NameCard card) async {
+    final value = await showAuthAnchoredDialog<NameCard>(
       context: context,
-      builder: (_) => EditNameCardDialog(
-        card: card,
-        repository: widget.repository,
-      ),
+      child: EditNameCardDialog(card: card, repository: widget.repository),
     );
-
-    if (updated != null && mounted) {
+    if (value != null && mounted) {
       _reload();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Name card updated.')),
@@ -68,86 +64,87 @@ class _OverviewPageState extends State<OverviewPage> {
     }
   }
 
-  Future<void> _runAction(
-    Future<NameCard> Function() action, {
-    required String successMessage,
-  }) async {
+  Future<void> _action(
+    Future<NameCard> Function() callback,
+    String success,
+  ) async {
     try {
-      await action();
+      await callback();
       if (!mounted) return;
       _reload();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(successMessage)),
+        SnackBar(content: Text(success)),
       );
     } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Action failed: $error')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Action failed: $error')),
+        );
+      }
     }
   }
 
-  Future<void> _archiveCard(NameCard card) async {
-    final confirmed = await showDialog<bool>(
+  Future<void> _archive(NameCard card) async {
+    final confirmed = await showAuthAnchoredDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Move to archive?'),
-        content: Text(
-          '${card.name} will be recoverable for 7 days after archiving.',
-        ),
+      child: AuthAnchoredDialog(
+        icon: Icons.archive_outlined,
+        title: 'Move to archive?',
+        description: card.name +
+            ' will be recoverable for 7 days, subject to its expiry window.',
+        child: const SizedBox.shrink(),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Archive'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Archive member'),
           ),
         ],
       ),
     );
-
-    if (confirmed != true) return;
-
-    await _runAction(
-      () => widget.repository.archive(card.programId),
-      successMessage: 'Name card moved to archive.',
-    );
+    if (confirmed == true) {
+      await _action(
+        () => widget.repository.archive(card.programId),
+        'Name card moved to archive.',
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<_OverviewData>(
-      future: _overviewFuture,
+      future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
-
         if (snapshot.hasError) {
-          return _OverviewError(error: snapshot.error!, onRetry: _reload);
+          return _LoadError(error: snapshot.error!, onRetry: _reload);
         }
 
         final data = snapshot.data!;
-        final active = data.active;
-        final archive = data.archive;
-        final expired = active
-            .where((card) => card.stateAt() == NameCardState.expired)
-            .length;
-        final renewed = active
-            .where((card) => card.renewalCount > 0)
-            .length;
+        final all = data.all;
+        final expired = data.count(NameCardState.expired);
+        final recovery = data.count(NameCardState.recovery);
+        final chart = <(NameCardState, int)>[
+          (NameCardState.newCard, data.count(NameCardState.newCard)),
+          (NameCardState.renewed, data.count(NameCardState.renewed)),
+          (NameCardState.expired, expired),
+          (NameCardState.recovery, recovery),
+          (NameCardState.deleted, data.count(NameCardState.deleted)),
+        ];
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(UdsSpacing.xl),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _PageHeading(
+              _Heading(
                 title: 'Good to see you.',
-                subtitle:
-                    'Here is what is happening with your UTOPIA community.',
+                subtitle: 'A clear overview of your UTOPIA community.',
                 action: FilledButton.icon(
                   onPressed: widget.onCreate,
                   icon: const Icon(Icons.add, size: 18),
@@ -157,7 +154,7 @@ class _OverviewPageState extends State<OverviewPage> {
               const SizedBox(height: UdsSpacing.lg),
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final narrow = constraints.maxWidth < 600;
+                  final narrow = constraints.maxWidth < 650;
                   return GridView.count(
                     crossAxisCount: narrow ? 1 : 3,
                     crossAxisSpacing: UdsSpacing.md,
@@ -167,49 +164,57 @@ class _OverviewPageState extends State<OverviewPage> {
                     physics: const NeverScrollableScrollPhysics(),
                     children: [
                       MetricCard(
-                        label: 'Active name cards',
-                        value: active.length.toString(),
+                        label: 'Total records',
+                        value: all.length.toString(),
                         icon: Icons.badge_outlined,
-                        helper: 'Current member list',
+                        helper: 'All lifecycle states',
                       ),
                       MetricCard(
-                        label: 'Renewed',
-                        value: renewed.toString(),
-                        icon: Icons.autorenew_rounded,
-                        helper: 'Renewal history',
+                        label: 'Current members',
+                        value: data.active.length.toString(),
+                        icon: Icons.groups_2_outlined,
+                        helper: 'Available in member list',
                       ),
                       MetricCard(
-                        label: 'Expired',
-                        value: expired.toString(),
-                        icon: Icons.schedule_rounded,
-                        helper: 'Renewal window is open',
+                        label: 'Recoverable',
+                        value: recovery.toString(),
+                        icon: Icons.settings_backup_restore_rounded,
+                        helper: expired == 0
+                            ? 'Inside recovery window'
+                            : '$expired expired, pending renewal',
                       ),
                     ],
                   );
                 },
               ),
               const SizedBox(height: UdsSpacing.lg),
+              _LifecycleChart(distribution: chart, total: all.length),
+              const SizedBox(height: UdsSpacing.lg),
               _MemberList(
-                cards: active,
+                cards: data.active,
                 repository: widget.repository,
                 onSelect: widget.onOpenCard,
-                onChange: _editCard,
-                onRenew: (card) => _runAction(
+                onChange: _edit,
+                onRenew: (card) => _action(
                   () => widget.repository.renew(card.programId),
-                  successMessage: 'Name card renewed for another 7 days.',
+                  'Name card renewed for another 7 days.',
                 ),
-                onArchive: _archiveCard,
+                onRecover: (card) => _action(
+                  () => widget.repository.recover(card.programId),
+                  'Name card recovered.',
+                ),
+                onArchive: _archive,
                 onRefresh: _reload,
                 onCreate: widget.onCreate,
               ),
               const SizedBox(height: UdsSpacing.lg),
               _ArchiveList(
-                cards: archive,
+                cards: data.archive,
                 repository: widget.repository,
                 onSelect: widget.onOpenCard,
-                onRecover: (card) => _runAction(
+                onRecover: (card) => _action(
                   () => widget.repository.recover(card.programId),
-                  successMessage: 'Name card recovered.',
+                  'Name card recovered.',
                 ),
                 onRefresh: _reload,
               ),
@@ -221,198 +226,442 @@ class _OverviewPageState extends State<OverviewPage> {
   }
 }
 
-class _PageHeading extends StatelessWidget {
-  const _PageHeading({
+class _Heading extends StatelessWidget {
+  const _Heading({
     required this.title,
     required this.subtitle,
     required this.action,
   });
-
   final String title;
   final String subtitle;
   final Widget action;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 560) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _HeadingText(title: title, subtitle: subtitle),
-              const SizedBox(height: UdsSpacing.md),
-              action,
-            ],
-          );
-        }
-
-        return Row(
-          children: [
-            Expanded(child: _HeadingText(title: title, subtitle: subtitle)),
-            action,
-          ],
-        );
-      },
-    );
+    final theme = Theme.of(context);
+    return LayoutBuilder(builder: (context, constraints) {
+      final text = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          )),
+          const SizedBox(height: UdsSpacing.xs),
+          Text(subtitle, style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          )),
+        ],
+      );
+      if (constraints.maxWidth < 560) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.start,
+          children: [text, const SizedBox(height: UdsSpacing.md), action]);
+      }
+      return Row(children: [Expanded(child: text), action]);
+    });
   }
 }
 
-class _HeadingText extends StatelessWidget {
-  const _HeadingText({required this.title, required this.subtitle});
+class _LifecycleChart extends StatelessWidget {
+  const _LifecycleChart({required this.distribution, required this.total});
+  final List<(NameCardState, int)> distribution;
+  final int total;
 
-  final String title;
-  final String subtitle;
+  Color _color(BuildContext context, NameCardState state) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return switch (state) {
+      NameCardState.newCard => primary,
+      NameCardState.renewed => const Color(0xFF4B9777),
+      NameCardState.expired => const Color(0xFFC18A45),
+      NameCardState.recovery => const Color(0xFF9877B6),
+      NameCardState.deleted => Theme.of(context).colorScheme.error,
+    };
+  }
+
+  IconData _icon(NameCardState state) => switch (state) {
+    NameCardState.newCard => Icons.fiber_new_outlined,
+    NameCardState.renewed => Icons.autorenew_rounded,
+    NameCardState.expired => Icons.schedule_rounded,
+    NameCardState.recovery => Icons.settings_backup_restore_rounded,
+    NameCardState.deleted => Icons.delete_outline_rounded,
+  };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: UdsSpacing.xs),
-        Text(
-          subtitle,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
+    final maxCount = distribution.fold<int>(
+      0, (maximum, item) => item.$2 > maximum ? item.$2 : maximum,
+    );
+    return WorkspaceSection(
+      title: 'Lifecycle distribution',
+      subtitle: 'Live counts by the current seven-day lifecycle state.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Text(total.toString(), style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            )),
+            const SizedBox(width: UdsSpacing.sm),
+            Text('total records', style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            )),
+            const Spacer(),
+            Text('LIVE COUNTS', style: theme.textTheme.labelSmall?.copyWith(
+              letterSpacing: 1, color: theme.colorScheme.onSurfaceVariant,
+            )),
+          ]),
+          const SizedBox(height: UdsSpacing.lg),
+          ...distribution.map((item) {
+            final color = _color(context, item.$1);
+            final ratio = maxCount == 0 ? 0.0 : item.$2 / maxCount;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: UdsSpacing.md),
+              child: Row(children: [
+                Container(
+                  width: 32, height: 32,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: color.withValues(alpha: 0.5)),
+                    borderRadius: BorderRadius.circular(UdsRadius.sm),
+                    color: color.withValues(alpha: 0.08),
+                  ),
+                  child: Icon(_icon(item.$1), size: 17, color: color),
+                ),
+                const SizedBox(width: UdsSpacing.sm),
+                SizedBox(width: 94, child: Text(item.$1.label,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ))),
+                Expanded(child: ClipRRect(
+                  borderRadius: BorderRadius.circular(UdsRadius.pill),
+                  child: LinearProgressIndicator(
+                    value: ratio,
+                    minHeight: 9,
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                    color: color,
+                  ),
+                )),
+                const SizedBox(width: UdsSpacing.md),
+                SizedBox(width: 26, child: Text(
+                  item.$2.toString(),
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                )),
+              ]),
+            );
+          }),
+        ],
+      ),
     );
   }
 }
 
-class _MemberList extends StatelessWidget {
+class _MemberList extends StatefulWidget {
   const _MemberList({
     required this.cards,
     required this.repository,
     required this.onSelect,
     required this.onChange,
     required this.onRenew,
+    required this.onRecover,
     required this.onArchive,
     required this.onRefresh,
     required this.onCreate,
   });
-
   final List<NameCard> cards;
   final NameCardRepository repository;
   final ValueChanged<String> onSelect;
   final ValueChanged<NameCard> onChange;
   final ValueChanged<NameCard> onRenew;
+  final ValueChanged<NameCard> onRecover;
   final ValueChanged<NameCard> onArchive;
   final VoidCallback onRefresh;
   final VoidCallback onCreate;
 
   @override
+  State<_MemberList> createState() => _MemberListState();
+}
+
+class _MemberListState extends State<_MemberList> {
+  final _search = TextEditingController();
+  String _filter = 'ALL';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final query = _search.text.trim().toLowerCase();
+    final filtered = widget.cards.where((card) {
+      final state = card.stateAt();
+      final matchesQuery = query.isEmpty ||
+          card.name.toLowerCase().contains(query) ||
+          card.programId.toLowerCase().contains(query);
+      final stateValue = switch (state) {
+        NameCardState.newCard => 'NEW',
+        NameCardState.renewed => 'RENEWED',
+        NameCardState.expired => 'EXPIRED',
+        NameCardState.recovery => 'RECOVERY',
+        NameCardState.deleted => 'DELETED',
+      };
+      return matchesQuery && (_filter == 'ALL' || _filter == stateValue);
+    }).toList();
+
     return WorkspaceSection(
       title: 'Member list',
-      subtitle: '${cards.length} active and expired cards',
+      subtitle: filtered.length.toString() + ' of ' +
+          widget.cards.length.toString() + ' current members',
       trailing: IconButton(
         tooltip: 'Refresh list',
-        onPressed: onRefresh,
+        onPressed: widget.onRefresh,
         icon: const Icon(Icons.refresh),
       ),
       padding: EdgeInsets.zero,
-      child: cards.isEmpty
-          ? SizedBox(
-              height: 210,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.person_search_outlined, size: 32),
-                  const SizedBox(height: UdsSpacing.sm),
-                  const Text('No name cards yet.'),
-                  const SizedBox(height: UdsSpacing.sm),
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.all(UdsSpacing.md),
+          child: LayoutBuilder(builder: (context, constraints) {
+            final search = TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Search members or program ID',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _search.text.isEmpty ? null : IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: () { _search.clear(); setState(() {}); },
+                  icon: const Icon(Icons.close),
+                ),
+              ),
+            );
+            final filter = DropdownButtonFormField<String>(
+              value: _filter,
+              decoration: const InputDecoration(
+                labelText: 'Status',
+                prefixIcon: Icon(Icons.filter_list_outlined),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'ALL', child: Text('All statuses')),
+                DropdownMenuItem(value: 'NEW', child: Text('New card')),
+                DropdownMenuItem(value: 'RENEWED', child: Text('Renewed')),
+                DropdownMenuItem(value: 'EXPIRED', child: Text('Expired')),
+              ],
+              onChanged: (value) => setState(() => _filter = value ?? 'ALL'),
+            );
+            if (constraints.maxWidth < 520) {
+              return Column(children: [
+                search,
+                const SizedBox(height: UdsSpacing.sm),
+                filter,
+              ]);
+            }
+            return Row(children: [
+              Expanded(flex: 3, child: search),
+              const SizedBox(width: UdsSpacing.md),
+              Expanded(flex: 2, child: filter),
+            ]);
+          }),
+        ),
+        Divider(height: 1, color: Theme.of(context).dividerColor),
+        if (filtered.isEmpty)
+          SizedBox(
+            height: 180,
+            child: Column(mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.person_search_outlined, size: 34),
+                const SizedBox(height: UdsSpacing.sm),
+                Text(widget.cards.isEmpty
+                    ? 'No members yet.'
+                    : 'No members match this search.'),
+                if (widget.cards.isEmpty)
                   TextButton.icon(
-                    onPressed: onCreate,
+                    onPressed: widget.onCreate,
                     icon: const Icon(Icons.add),
                     label: const Text('Create the first card'),
                   ),
-                ],
-              ),
-            )
-          : ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: cards.length,
-              separatorBuilder: (_, __) =>
-                  Divider(height: 1, color: Theme.of(context).dividerColor),
-              itemBuilder: (context, index) {
-                final card = cards[index];
-                return NameCardListTile(
-                  card: card,
-                  photoUrl: repository.photoUrl(card),
-                  onTap: () => onSelect(card.programId),
-                  trailing: _MemberActions(
-                    card: card,
-                    onChange: () => onChange(card),
-                    onRenew: () => onRenew(card),
-                    onArchive: () => onArchive(card),
-                  ),
-                );
-              },
+              ],
             ),
+          )
+        else
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: filtered.length,
+            separatorBuilder: (_, __) =>
+                Divider(height: 1, color: Theme.of(context).dividerColor),
+            itemBuilder: (context, index) {
+              final card = filtered[index];
+              return _MemberRow(
+                card: card,
+                photoUrl: widget.repository.photoUrl(card),
+                onSelect: () => widget.onSelect(card.programId),
+                onChange: () => widget.onChange(card),
+                onRenew: () => widget.onRenew(card),
+                onRecover: () => widget.onRecover(card),
+                onArchive: () => widget.onArchive(card),
+              );
+            },
+          ),
+      ]),
     );
   }
 }
 
-class _MemberActions extends StatelessWidget {
-  const _MemberActions({
+class _MemberRow extends StatelessWidget {
+  const _MemberRow({
     required this.card,
+    required this.photoUrl,
+    required this.onSelect,
     required this.onChange,
     required this.onRenew,
+    required this.onRecover,
     required this.onArchive,
   });
-
   final NameCard card;
+  final String? photoUrl;
+  final VoidCallback onSelect;
   final VoidCallback onChange;
   final VoidCallback onRenew;
+  final VoidCallback onRecover;
   final VoidCallback onArchive;
 
   @override
   Widget build(BuildContext context) {
-    final style = TextButton.styleFrom(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-      minimumSize: const Size(0, 32),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.compact,
+    final theme = Theme.of(context);
+    final state = card.stateAt();
+    final color = switch (state) {
+      NameCardState.newCard => theme.colorScheme.primary,
+      NameCardState.renewed => const Color(0xFF4B9777),
+      NameCardState.expired => const Color(0xFFC18A45),
+      NameCardState.recovery => const Color(0xFF9877B6),
+      NameCardState.deleted => theme.colorScheme.error,
+    };
+    final identity = InkWell(
+      onTap: onSelect,
+      borderRadius: BorderRadius.circular(UdsRadius.sm),
+      child: Row(children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(UdsRadius.sm),
+          child: Container(
+            width: 48, height: 48,
+            color: theme.colorScheme.surfaceContainerHighest,
+            child: photoUrl == null
+                ? const Icon(Icons.person_outline_rounded)
+                : Image.network(photoUrl!, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) =>
+                        const Icon(Icons.person_outline_rounded)),
+          ),
+        ),
+        const SizedBox(width: UdsSpacing.md),
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(card.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              )),
+            const SizedBox(height: UdsSpacing.xs),
+            Text(card.programId, style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            )),
+          ],
+        )),
+        Container(
+          width: 34, height: 34,
+          decoration: BoxDecoration(
+            border: Border.all(color: color.withValues(alpha: 0.65)),
+            borderRadius: BorderRadius.circular(UdsRadius.sm),
+            color: color.withValues(alpha: 0.08),
+          ),
+          child: Icon(_stateIcon(state), size: 18, color: color),
+        ),
+      ]),
     );
 
-    return Wrap(
-      spacing: 2,
-      runSpacing: 0,
-      children: [
-        if (card.canChange)
-          TextButton.icon(
-            style: style,
-            onPressed: onChange,
-            icon: const Icon(Icons.edit_outlined, size: 16),
-            label: const Text('Change'),
-          ),
-        if (card.canRenewAt())
-          TextButton.icon(
-            style: style,
-            onPressed: onRenew,
-            icon: const Icon(Icons.autorenew_rounded, size: 16),
-            label: const Text('Renew'),
-          ),
-        if (card.canArchive)
-          TextButton.icon(
-            style: style,
-            onPressed: onArchive,
-            icon: const Icon(Icons.archive_outlined, size: 16),
-            label: const Text('Archive'),
-          ),
-      ],
+    final actions = Wrap(spacing: 0, children: [
+      _ActionButton(
+        tooltip: 'Change', icon: Icons.edit_outlined,
+        enabled: card.canChange, onPressed: onChange,
+      ),
+      _ActionButton(
+        tooltip: 'Renew', icon: Icons.autorenew_rounded,
+        enabled: card.canRenewAt(), onPressed: onRenew,
+      ),
+      _ActionButton(
+        tooltip: 'Recover', icon: Icons.settings_backup_restore_rounded,
+        enabled: card.canRecoverAt(), onPressed: onRecover,
+      ),
+      _ActionButton(
+        tooltip: 'Archive', icon: Icons.archive_outlined,
+        enabled: card.canArchive, onPressed: onArchive,
+      ),
+    ]);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: UdsSpacing.md, vertical: UdsSpacing.sm,
+      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        if (constraints.maxWidth < 680) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Expanded(child: identity),
+                const SizedBox(width: UdsSpacing.sm),
+                Text(state.label, style: theme.textTheme.labelSmall?.copyWith(
+                  color: color, fontWeight: FontWeight.w700,
+                )),
+              ]),
+              Align(alignment: Alignment.centerRight, child: actions),
+            ],
+          );
+        }
+        return Row(children: [
+          Expanded(child: identity),
+          const SizedBox(width: UdsSpacing.sm),
+          Text(state.label, style: theme.textTheme.labelSmall?.copyWith(
+            color: color, fontWeight: FontWeight.w700,
+          )),
+          const SizedBox(width: UdsSpacing.sm),
+          actions,
+        ]);
+      }),
     );
   }
+}
+
+IconData _stateIcon(NameCardState state) => switch (state) {
+  NameCardState.newCard => Icons.fiber_new_outlined,
+  NameCardState.renewed => Icons.autorenew_rounded,
+  NameCardState.expired => Icons.schedule_rounded,
+  NameCardState.recovery => Icons.settings_backup_restore_rounded,
+  NameCardState.deleted => Icons.delete_outline_rounded,
+};
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.tooltip,
+    required this.icon,
+    required this.enabled,
+    required this.onPressed,
+  });
+  final String tooltip;
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    visualDensity: VisualDensity.compact,
+    onPressed: enabled ? onPressed : null,
+    icon: Icon(icon, size: 19),
+  );
 }
 
 class _ArchiveList extends StatelessWidget {
@@ -423,7 +672,6 @@ class _ArchiveList extends StatelessWidget {
     required this.onRecover,
     required this.onRefresh,
   });
-
   final List<NameCard> cards;
   final NameCardRepository repository;
   final ValueChanged<String> onSelect;
@@ -434,7 +682,7 @@ class _ArchiveList extends StatelessWidget {
   Widget build(BuildContext context) {
     return WorkspaceSection(
       title: 'Archive',
-      subtitle: '${cards.length} archived or deleted cards',
+      subtitle: cards.length.toString() + ' archived or terminal records',
       trailing: IconButton(
         tooltip: 'Refresh archive',
         onPressed: onRefresh,
@@ -442,10 +690,8 @@ class _ArchiveList extends StatelessWidget {
       ),
       padding: EdgeInsets.zero,
       child: cards.isEmpty
-          ? const SizedBox(
-              height: 150,
-              child: Center(child: Text('The archive is empty.')),
-            )
+          ? const SizedBox(height: 150,
+              child: Center(child: Text('The archive is empty.')))
           : ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -458,21 +704,16 @@ class _ArchiveList extends StatelessWidget {
                   card: card,
                   photoUrl: repository.photoUrl(card),
                   onTap: () => onSelect(card.programId),
-                  trailing: card.canRecoverAt()
-                      ? TextButton.icon(
-                          onPressed: () => onRecover(card),
-                          icon: const Icon(
-                            Icons.settings_backup_restore,
-                            size: 17,
-                          ),
-                          label: const Text('Recover'),
-                        )
-                      : const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: UdsSpacing.sm,
-                          ),
-                          child: Text('Unavailable'),
-                        ),
+                  trailing: SizedBox(
+                    width: 120,
+                    child: TextButton.icon(
+                      onPressed: card.canRecoverAt()
+                          ? () => onRecover(card)
+                          : null,
+                      icon: const Icon(Icons.settings_backup_restore, size: 17),
+                      label: const Text('Recover'),
+                    ),
+                  ),
                 );
               },
             ),
@@ -480,37 +721,29 @@ class _ArchiveList extends StatelessWidget {
   }
 }
 
-class _OverviewError extends StatelessWidget {
-  const _OverviewError({required this.error, required this.onRetry});
-
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.error, required this.onRetry});
   final Object error;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(UdsSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.cloud_off_outlined, size: 38),
-            const SizedBox(height: UdsSpacing.md),
-            Text(
-              'Could not load the overview',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: UdsSpacing.sm),
-            Text(error.toString(), textAlign: TextAlign.center),
-            const SizedBox(height: UdsSpacing.md),
-            FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Try again'),
-            ),
-          ],
+    return Center(child: Padding(
+      padding: const EdgeInsets.all(UdsSpacing.xl),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.cloud_off_outlined, size: 38),
+        const SizedBox(height: UdsSpacing.md),
+        Text('Could not load the overview',
+          style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: UdsSpacing.sm),
+        Text(error.toString(), textAlign: TextAlign.center),
+        const SizedBox(height: UdsSpacing.md),
+        FilledButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Try again'),
         ),
-      ),
-    );
+      ]),
+    ));
   }
 }
