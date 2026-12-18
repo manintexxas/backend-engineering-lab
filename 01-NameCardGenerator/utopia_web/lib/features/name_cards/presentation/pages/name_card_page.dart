@@ -175,116 +175,128 @@ class _NameCardPageState extends State<NameCardPage> {
 
     return Padding(
       padding: const EdgeInsets.all(UdsSpacing.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: TextField(
-                controller: _searchController,
-                onChanged: _onSearchChanged,
-                decoration: InputDecoration(
-                  hintText: 'Search a member by name or program ID',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _searchController.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Clear search',
-                          onPressed: () {
-                            _searchController.clear();
-                            _onSearchChanged('');
-                          },
-                          icon: const Icon(Icons.close),
-                        ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: SizedBox(
+                    height: 56,
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: _onSearchChanged,
+                      decoration: InputDecoration(
+                        hintText: 'Search a member by name or program ID',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _searchController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear search',
+                                onPressed: () {
+                                  _searchController.clear();
+                                  _onSearchChanged('');
+                                },
+                                icon: const Icon(Icons.close),
+                              ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          if (_showSuggestions) ...[
-            const SizedBox(height: UdsSpacing.sm),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: 760,
-                  maxHeight: 240,
-                ),
-                child: Material(
-                  color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(UdsRadius.md),
-                  clipBehavior: Clip.antiAlias,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: theme.dividerColor),
-                      borderRadius: BorderRadius.circular(UdsRadius.md),
-                    ),
-                    child: _searching
-                        ? const Padding(
-                            padding: EdgeInsets.all(UdsSpacing.md),
-                            child: LinearProgressIndicator(),
+              const SizedBox(height: UdsSpacing.lg),
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface.withValues(alpha: 0.48),
+                    borderRadius: BorderRadius.circular(UdsRadius.lg),
+                    border: Border.all(color: theme.dividerColor),
+                  ),
+                  child: AnimatedSwitcher(
+                    duration: UdsMotion.normal,
+                    child: _loadingCard
+                        ? const Center(
+                            key: ValueKey('loading'),
+                            child: CircularProgressIndicator(),
                           )
-                        : _suggestions.isEmpty
-                            ? const Padding(
-                                padding: EdgeInsets.all(UdsSpacing.md),
-                                child: Text('No matching members found.'),
-                              )
-                            : ListView.separated(
-                                shrinkWrap: true,
-                                itemCount: _suggestions.length,
-                                separatorBuilder: (_, __) => Divider(
-                                  height: 1,
-                                  color: theme.dividerColor,
-                                ),
-                                itemBuilder: (context, index) {
-                                  final item = _suggestions[index];
-                                  return ListTile(
-                                    dense: true,
-                                    leading: const Icon(Icons.person_outline),
-                                    title: Text(item.name),
-                                    subtitle: Text(item.programId),
-                                    trailing: const Icon(
-                                      Icons.north_west,
-                                      size: 16,
-                                    ),
-                                    onTap: () => _select(item),
-                                  );
-                                },
+                        : card == null
+                            ? const _EmptyCanvas(key: ValueKey('empty'))
+                            : _SelectedCardCanvas(
+                                key: ValueKey(card.programId),
+                                card: card,
+                                photoUrl: widget.repository.photoUrl(card),
+                                dateLabel: _dateLabel(card.dateOfBirth),
+                                gender: _display(card.gender),
+                                race: _display(card.race),
+                                address: _addressLabel(card.address),
                               ),
                   ),
                 ),
               ),
-            ),
-          ],
-          const SizedBox(height: UdsSpacing.lg),
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface.withValues(alpha: 0.48),
-                borderRadius: BorderRadius.circular(UdsRadius.lg),
-                border: Border.all(color: theme.dividerColor),
-              ),
-              child: AnimatedSwitcher(
-                duration: UdsMotion.normal,
-                child: _loadingCard
-                    ? const Center(
-                        key: ValueKey('loading'),
-                        child: CircularProgressIndicator(),
-                      )
-                    : card == null
-                        ? const _EmptyCanvas(key: ValueKey('empty'))
-                        : _SelectedCardCanvas(
-                            key: ValueKey(card.programId),
-                            card: card,
-                            photoUrl: widget.repository.photoUrl(card),
-                            dateLabel: _dateLabel(card.dateOfBirth),
-                            gender: _display(card.gender),
-                            race: _display(card.race),
-                            address: _addressLabel(card.address),
-                          ),
-              ),
-            ),
+            ],
           ),
+          if (_showSuggestions)
+            Positioned(
+              top: 56 + UdsSpacing.sm,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: 760,
+                    maxHeight: 240,
+                  ),
+                  child: Material(
+                    color: theme.colorScheme.surface,
+                    elevation: 6,
+                    borderRadius: BorderRadius.circular(UdsRadius.md),
+                    clipBehavior: Clip.antiAlias,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: theme.dividerColor),
+                        borderRadius: BorderRadius.circular(UdsRadius.md),
+                      ),
+                      child: _searching
+                          ? const Padding(
+                              padding: EdgeInsets.all(UdsSpacing.md),
+                              child: LinearProgressIndicator(),
+                            )
+                          : _suggestions.isEmpty
+                              ? const Padding(
+                                  padding: EdgeInsets.all(UdsSpacing.md),
+                                  child: Text('No matching members found.'),
+                                )
+                              : ListView.separated(
+                                  shrinkWrap: true,
+                                  itemCount: _suggestions.length,
+                                  separatorBuilder: (_, __) => Divider(
+                                    height: 1,
+                                    color: theme.dividerColor,
+                                  ),
+                                  itemBuilder: (context, index) {
+                                    final item = _suggestions[index];
+                                    return ListTile(
+                                      dense: true,
+                                      leading: const Icon(Icons.person_outline),
+                                      title: Text(item.name),
+                                      subtitle: Text(item.programId),
+                                      trailing: const Icon(
+                                        Icons.north_west,
+                                        size: 16,
+                                      ),
+                                      onTap: () => _select(item),
+                                    );
+                                  },
+                                ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

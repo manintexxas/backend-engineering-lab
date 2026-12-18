@@ -24,6 +24,7 @@ class _ExpandableSidebarState extends State<ExpandableSidebar> {
 
   static const _items = <_NavItem>[
     _NavItem('Overview', Icons.grid_view_rounded),
+    _NavItem('List Card', Icons.view_list_rounded),
     _NavItem('Name Card', Icons.badge_outlined),
     _NavItem('Create', Icons.add_box_outlined),
     _NavItem('Settings', Icons.settings_outlined),

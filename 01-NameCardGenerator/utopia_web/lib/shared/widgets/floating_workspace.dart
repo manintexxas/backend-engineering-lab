@@ -3,6 +3,7 @@ import 'package:universal_design_system/uds.dart';
 
 import '../../features/name_cards/data/repositories/name_card_repository.dart';
 import '../../features/name_cards/presentation/pages/create_name_card_page.dart';
+import '../../features/name_cards/presentation/pages/list_card_page.dart';
 import '../../features/name_cards/presentation/pages/name_card_page.dart';
 import '../../features/name_cards/presentation/pages/overview_page.dart';
 import '../../features/name_cards/presentation/pages/settings_page.dart';
@@ -33,27 +34,31 @@ class _FloatingWorkspaceState extends State<FloatingWorkspace> {
 
   static const _pages = <String>[
     'Overview',
+    'List Card',
     'Name Card',
     'Create',
     'Settings',
   ];
 
+  static const _nameCardIndex = 2;
+  static const _createIndex = 3;
+
   void _openCard(String programId) {
     setState(() {
       _selectedProgramId = programId;
-      _selectedIndex = 1;
+      _selectedIndex = _nameCardIndex;
     });
   }
 
   void _openCreate() {
-    setState(() => _selectedIndex = 2);
+    setState(() => _selectedIndex = _createIndex);
   }
 
   void _onCreated(String programId) {
     setState(() {
       _pageVersion++;
       _selectedProgramId = programId;
-      _selectedIndex = 1;
+      _selectedIndex = _nameCardIndex;
     });
   }
 
@@ -61,6 +66,11 @@ class _FloatingWorkspaceState extends State<FloatingWorkspace> {
     return [
       OverviewPage(
         key: ValueKey('overview-$_pageVersion'),
+        repository: widget.repository,
+        onCreate: _openCreate,
+      ),
+      ListCardPage(
+        key: ValueKey('list-card-$_pageVersion'),
         repository: widget.repository,
         onOpenCard: _openCard,
         onCreate: _openCreate,
@@ -131,7 +141,7 @@ class _FloatingWorkspaceState extends State<FloatingWorkspace> {
                         onSelect: (index) {
                           setState(() {
                             _selectedIndex = index;
-                            if (index != 1) _selectedProgramId = null;
+                            if (index != _nameCardIndex) _selectedProgramId = null;
                           });
                         },
                         compact: compact,
