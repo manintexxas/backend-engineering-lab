@@ -393,13 +393,25 @@ class _MemberList extends StatefulWidget {
 }
 
 class _MemberListState extends State<_MemberList> {
+  final _search = TextEditingController();
   final Set<NameCardState> _selectedStates = <NameCardState>{};
 
   @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final query = _search.text.trim().toLowerCase();
     final filtered = widget.cards.where((card) {
-      return _selectedStates.isEmpty ||
+      final matchesQuery = query.isEmpty ||
+          card.name.toLowerCase().contains(query) ||
+          card.programId.toLowerCase().contains(query);
+      final matchesState = _selectedStates.isEmpty ||
           _selectedStates.contains(card.stateAt());
+      return matchesQuery && matchesState;
     }).toList();
 
     return WorkspaceSection(
@@ -415,29 +427,71 @@ class _MemberListState extends State<_MemberList> {
       child: Column(children: [
         Padding(
           padding: const EdgeInsets.all(UdsSpacing.md),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Wrap(
-              spacing: UdsSpacing.sm,
-              children: [
-                for (final state in const [
-                  NameCardState.newCard,
-                  NameCardState.renewed,
-                  NameCardState.expired,
-                ])
-                  _StateFilterButton(
-                    state: state,
-                    selected: _selectedStates.contains(state),
-                    onTap: () {
-                      setState(() {
-                        if (!_selectedStates.add(state)) {
-                          _selectedStates.remove(state);
-                        }
-                      });
-                    },
-                  ),
-              ],
-            ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final search = TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'Search members',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _search.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: () {
+                            _search.clear();
+                            setState(() {});
+                          },
+                          icon: const Icon(Icons.close),
+                        ),
+                ),
+              );
+
+              final filters = Wrap(
+                spacing: UdsSpacing.sm,
+                children: [
+                  for (final state in const [
+                    NameCardState.newCard,
+                    NameCardState.renewed,
+                    NameCardState.expired,
+                  ])
+                    _StateFilterButton(
+                      state: state,
+                      selected: _selectedStates.contains(state),
+                      onTap: () {
+                        setState(() {
+                          if (!_selectedStates.add(state)) {
+                            _selectedStates.remove(state);
+                          }
+                        });
+                      },
+                    ),
+                ],
+              );
+
+              if (constraints.maxWidth < 560) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    search,
+                    const SizedBox(height: UdsSpacing.sm),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: filters,
+                    ),
+                  ],
+                );
+              }
+
+              return Row(
+                children: [
+                  Expanded(child: search),
+                  const SizedBox(width: UdsSpacing.md),
+                  filters,
+                ],
+              );
+            },
           ),
         ),
         Divider(height: 1, color: Theme.of(context).dividerColor),
