@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 
 import '../../data/models/name_card.dart';
+import 'name_card_photo.dart';
 
 class NameCardListTile extends StatelessWidget {
   const NameCardListTile({
@@ -44,26 +45,10 @@ class NameCardListTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(UdsRadius.sm),
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  child: photoUrl == null
-                      ? Icon(
-                          Icons.person_outline_rounded,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        )
-                      : Image.network(
-                          photoUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Icon(
-                            Icons.broken_image_outlined,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                ),
+              NameCardPhotoView(
+                width: 44,
+                height: 44,
+                photoUrl: photoUrl,
               ),
               const SizedBox(width: UdsSpacing.md),
               Expanded(

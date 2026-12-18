@@ -183,9 +183,6 @@ class _TopBar extends StatelessWidget {
     return Container(
       height: 68,
       padding: const EdgeInsets.symmetric(horizontal: UdsSpacing.lg),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: theme.dividerColor)),
-      ),
       child: Row(
         children: [
           Text(

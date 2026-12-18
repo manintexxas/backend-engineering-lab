@@ -31,8 +31,6 @@ class _ExpandableSidebarState extends State<ExpandableSidebar> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return LayoutBuilder(
       builder: (context, constraints) {
         // Prevent expanded content from rendering in narrow spaces.
@@ -50,12 +48,6 @@ class _ExpandableSidebarState extends State<ExpandableSidebar> {
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeInOutCubic,
           width: width,
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            border: Border(
-              right: BorderSide(color: theme.dividerColor),
-            ),
-          ),
           child: Column(
             children: [
               SizedBox(
@@ -92,8 +84,6 @@ class _ExpandableSidebarState extends State<ExpandableSidebar> {
                   ),
                 ),
               ),
-
-              Divider(height: 1, color: theme.dividerColor),
 
               const SizedBox(height: 16),
 

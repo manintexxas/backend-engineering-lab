@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 
+import 'name_card_photo.dart';
+
 class NameCardDisplay extends StatefulWidget {
   const NameCardDisplay({
     super.key,
@@ -311,32 +313,12 @@ class _CardPhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(UdsRadius.md),
-      child: Container(
-        width: 88,
-        height: 112,
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest,
-          border: Border.all(color: theme.dividerColor),
-          borderRadius: BorderRadius.circular(UdsRadius.md),
-        ),
-        child: photoUrl == null || photoUrl!.isEmpty
-            ? Icon(
-                Icons.person_outline_rounded,
-                size: 38,
-                color: theme.colorScheme.onSurfaceVariant,
-              )
-            : Image.network(
-                photoUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Icon(
-                  Icons.person_outline_rounded,
-                  size: 38,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-      ),
+    return NameCardPhotoView(
+      width: 88,
+      height: 112,
+      radius: UdsRadius.md,
+      photoUrl: photoUrl,
+      bordered: true,
     );
   }
 }

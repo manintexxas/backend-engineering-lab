@@ -6,6 +6,7 @@ import '../../data/repositories/name_card_repository.dart';
 import '../widgets/auth_anchored_dialog.dart';
 import '../widgets/edit_name_card_dialog.dart';
 import '../widgets/name_card_list_tile.dart';
+import '../widgets/name_card_photo.dart';
 import '../widgets/workspace_section.dart';
 
 class OverviewPage extends StatefulWidget {
@@ -392,31 +393,13 @@ class _MemberList extends StatefulWidget {
 }
 
 class _MemberListState extends State<_MemberList> {
-  final _search = TextEditingController();
-  String _filter = 'ALL';
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
+  final Set<NameCardState> _selectedStates = <NameCardState>{};
 
   @override
   Widget build(BuildContext context) {
-    final query = _search.text.trim().toLowerCase();
     final filtered = widget.cards.where((card) {
-      final state = card.stateAt();
-      final matchesQuery = query.isEmpty ||
-          card.name.toLowerCase().contains(query) ||
-          card.programId.toLowerCase().contains(query);
-      final stateValue = switch (state) {
-        NameCardState.newCard => 'NEW',
-        NameCardState.renewed => 'RENEWED',
-        NameCardState.expired => 'EXPIRED',
-        NameCardState.recovery => 'RECOVERY',
-        NameCardState.deleted => 'DELETED',
-      };
-      return matchesQuery && (_filter == 'ALL' || _filter == stateValue);
+      return _selectedStates.isEmpty ||
+          _selectedStates.contains(card.stateAt());
     }).toList();
 
     return WorkspaceSection(
@@ -432,47 +415,30 @@ class _MemberListState extends State<_MemberList> {
       child: Column(children: [
         Padding(
           padding: const EdgeInsets.all(UdsSpacing.md),
-          child: LayoutBuilder(builder: (context, constraints) {
-            final search = TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: 'Search members or program ID',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _search.text.isEmpty ? null : IconButton(
-                  tooltip: 'Clear search',
-                  onPressed: () { _search.clear(); setState(() {}); },
-                  icon: const Icon(Icons.close),
-                ),
-              ),
-            );
-            final filter = DropdownButtonFormField<String>(
-              value: _filter,
-              decoration: const InputDecoration(
-                labelText: 'Status',
-                prefixIcon: Icon(Icons.filter_list_outlined),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'ALL', child: Text('All statuses')),
-                DropdownMenuItem(value: 'NEW', child: Text('New card')),
-                DropdownMenuItem(value: 'RENEWED', child: Text('Renewed')),
-                DropdownMenuItem(value: 'EXPIRED', child: Text('Expired')),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: UdsSpacing.sm,
+              children: [
+                for (final state in const [
+                  NameCardState.newCard,
+                  NameCardState.renewed,
+                  NameCardState.expired,
+                ])
+                  _StateFilterButton(
+                    state: state,
+                    selected: _selectedStates.contains(state),
+                    onTap: () {
+                      setState(() {
+                        if (!_selectedStates.add(state)) {
+                          _selectedStates.remove(state);
+                        }
+                      });
+                    },
+                  ),
               ],
-              onChanged: (value) => setState(() => _filter = value ?? 'ALL'),
-            );
-            if (constraints.maxWidth < 520) {
-              return Column(children: [
-                search,
-                const SizedBox(height: UdsSpacing.sm),
-                filter,
-              ]);
-            }
-            return Row(children: [
-              Expanded(flex: 3, child: search),
-              const SizedBox(width: UdsSpacing.md),
-              Expanded(flex: 2, child: filter),
-            ]);
-          }),
+            ),
+          ),
         ),
         Divider(height: 1, color: Theme.of(context).dividerColor),
         if (filtered.isEmpty)
@@ -567,17 +533,10 @@ class _MemberRow extends StatelessWidget {
       onTap: onSelect,
       borderRadius: BorderRadius.circular(UdsRadius.sm),
       child: Row(children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(UdsRadius.sm),
-          child: Container(
-            width: 48, height: 48,
-            color: theme.colorScheme.surfaceContainerHighest,
-            child: photoUrl == null
-                ? const Icon(Icons.person_outline_rounded)
-                : Image.network(photoUrl!, fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
-                        const Icon(Icons.person_outline_rounded)),
-          ),
+        NameCardPhotoView(
+          width: 48,
+          height: 48,
+          photoUrl: photoUrl,
         ),
         const SizedBox(width: UdsSpacing.md),
         Expanded(child: Column(
@@ -709,7 +668,7 @@ class _ActionButton extends StatelessWidget {
   );
 }
 
-class _ArchiveList extends StatelessWidget {
+class _ArchiveList extends StatefulWidget {
   const _ArchiveList({
     required this.cards,
     required this.repository,
@@ -717,6 +676,7 @@ class _ArchiveList extends StatelessWidget {
     required this.onRecover,
     required this.onRefresh,
   });
+
   final List<NameCard> cards;
   final NameCardRepository repository;
   final ValueChanged<String> onSelect;
@@ -724,46 +684,232 @@ class _ArchiveList extends StatelessWidget {
   final VoidCallback onRefresh;
 
   @override
+  State<_ArchiveList> createState() => _ArchiveListState();
+}
+
+class _ArchiveListState extends State<_ArchiveList> {
+  final _search = TextEditingController();
+  final Set<NameCardState> _selectedStates = <NameCardState>{};
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final query = _search.text.trim().toLowerCase();
+    final filtered = widget.cards.where((card) {
+      final matchesQuery = query.isEmpty ||
+          card.name.toLowerCase().contains(query) ||
+          card.programId.toLowerCase().contains(query);
+      final matchesState = _selectedStates.isEmpty ||
+          _selectedStates.contains(card.stateAt());
+      return matchesQuery && matchesState;
+    }).toList();
+
     return WorkspaceSection(
       title: 'Archive',
-      subtitle: cards.length.toString() + ' archived or terminal records',
+      subtitle: filtered.length.toString() +
+          ' of ' +
+          widget.cards.length.toString() +
+          ' archived or terminal records',
       trailing: IconButton(
         tooltip: 'Refresh archive',
-        onPressed: onRefresh,
+        onPressed: widget.onRefresh,
         icon: const Icon(Icons.refresh),
       ),
       padding: EdgeInsets.zero,
-      child: cards.isEmpty
-          ? const SizedBox(height: 150,
-              child: Center(child: Text('The archive is empty.')))
-          : ListView.separated(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(UdsSpacing.md),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final search = TextField(
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'Search archived members',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            onPressed: () {
+                              _search.clear();
+                              setState(() {});
+                            },
+                            icon: const Icon(Icons.close),
+                          ),
+                  ),
+                );
+
+                final filters = Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _StateFilterButton(
+                      state: NameCardState.recovery,
+                      selected: _selectedStates.contains(NameCardState.recovery),
+                      onTap: () {
+                        setState(() {
+                          if (!_selectedStates.add(NameCardState.recovery)) {
+                            _selectedStates.remove(NameCardState.recovery);
+                          }
+                        });
+                      },
+                    ),
+                    const SizedBox(width: UdsSpacing.sm),
+                    _StateFilterButton(
+                      state: NameCardState.deleted,
+                      selected: _selectedStates.contains(NameCardState.deleted),
+                      onTap: () {
+                        setState(() {
+                          if (!_selectedStates.add(NameCardState.deleted)) {
+                            _selectedStates.remove(NameCardState.deleted);
+                          }
+                        });
+                      },
+                    ),
+                  ],
+                );
+
+                if (constraints.maxWidth < 520) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      search,
+                      const SizedBox(height: UdsSpacing.sm),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: filters,
+                      ),
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    Expanded(child: search),
+                    const SizedBox(width: UdsSpacing.md),
+                    filters,
+                  ],
+                );
+              },
+            ),
+          ),
+          Divider(height: 1, color: Theme.of(context).dividerColor),
+          if (filtered.isEmpty)
+            SizedBox(
+              height: 150,
+              child: Center(
+                child: Text(
+                  widget.cards.isEmpty
+                      ? 'The archive is empty.'
+                      : 'No archived members match this search or filter.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            )
+          else
+            ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: cards.length,
+              itemCount: filtered.length,
               separatorBuilder: (_, __) =>
                   Divider(height: 1, color: Theme.of(context).dividerColor),
               itemBuilder: (context, index) {
-                final card = cards[index];
+                final card = filtered[index];
                 return NameCardListTile(
                   card: card,
-                  photoUrl: repository.photoUrl(card),
-                  onTap: () => onSelect(card.programId),
+                  photoUrl: widget.repository.photoUrl(card),
+                  onTap: () => widget.onSelect(card.programId),
                   trailing: SizedBox(
                     width: 120,
                     child: TextButton.icon(
                       onPressed: card.canRecoverAt()
-                          ? () => onRecover(card)
+                          ? () => widget.onRecover(card)
                           : null,
-                      icon: const Icon(Icons.settings_backup_restore, size: 17),
+                      icon: const Icon(
+                        Icons.settings_backup_restore,
+                        size: 17,
+                      ),
                       label: const Text('Recover'),
                     ),
                   ),
                 );
               },
             ),
+        ],
+      ),
     );
   }
+}
+
+class _StateFilterButton extends StatelessWidget {
+  const _StateFilterButton({
+    required this.state,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final NameCardState state;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = _stateColor(context, state);
+
+    return Tooltip(
+      message: state.label,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: state.label,
+        child: Material(
+          color: selected
+              ? color.withValues(alpha: 0.12)
+              : theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(UdsRadius.sm),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(UdsRadius.sm),
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: selected
+                      ? color.withValues(alpha: 0.75)
+                      : theme.dividerColor,
+                ),
+                borderRadius: BorderRadius.circular(UdsRadius.sm),
+              ),
+              child: Icon(
+                _stateIcon(state),
+                size: 20,
+                color: selected ? color : theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Color _stateColor(BuildContext context, NameCardState state) {
+  final theme = Theme.of(context);
+  return switch (state) {
+    NameCardState.newCard => theme.colorScheme.primary,
+    NameCardState.renewed => const Color(0xFF4B9777),
+    NameCardState.expired => const Color(0xFFC18A45),
+    NameCardState.recovery => const Color(0xFF9877B6),
+    NameCardState.deleted => theme.colorScheme.error,
+  };
 }
 
 class _LoadError extends StatelessWidget {

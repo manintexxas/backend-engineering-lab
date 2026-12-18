@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:universal_design_system/uds.dart';
 
+import 'name_card_photo.dart';
+
 class NameCardFormPrimaryButton extends StatelessWidget {
   const NameCardFormPrimaryButton({
     super.key,
@@ -67,26 +69,14 @@ class NameCardPhotoField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final hasPhoto = bytes != null || (photoUrl != null && photoUrl!.isNotEmpty);
     return Row(
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(UdsRadius.sm),
-          child: Container(
-            width: 56,
-            height: 56,
-            color: theme.colorScheme.surfaceContainerHighest,
-            child: bytes != null
-                ? Image.memory(bytes!, fit: BoxFit.cover)
-                : hasPhoto
-                    ? Image.network(
-                        photoUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const _PhotoFallback(),
-                      )
-                    : const _PhotoFallback(),
-          ),
+        NameCardPhotoView(
+          width: 56,
+          height: 56,
+          photoBytes: bytes,
+          photoUrl: photoUrl,
         ),
         const SizedBox(width: UdsSpacing.md),
         Expanded(
@@ -128,17 +118,6 @@ class NameCardPhotoField extends StatelessWidget {
       ],
     );
   }
-}
-
-class _PhotoFallback extends StatelessWidget {
-  const _PhotoFallback();
-
-  @override
-  Widget build(BuildContext context) => Icon(
-        Icons.person_outline_rounded,
-        size: 34,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      );
 }
 
 class NameCardFormLabel extends StatelessWidget {
