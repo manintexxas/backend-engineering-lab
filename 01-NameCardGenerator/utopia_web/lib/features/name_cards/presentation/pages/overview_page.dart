@@ -40,7 +40,6 @@ class _OverviewData {
 class _OverviewPageState extends State<OverviewPage> {
   late Future<_OverviewData> _future;
   NameCardState? _focusedState;
-  final Set<String> _restoringIds = <String>{};
 
   @override
   void initState() {
@@ -80,12 +79,6 @@ class _OverviewPageState extends State<OverviewPage> {
           ],
         ),
       );
-  }
-
-  void _showError(Object error) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(readableError(error))),
-    );
   }
 
   Future<void> _quickCreate() async {
@@ -159,45 +152,6 @@ class _OverviewPageState extends State<OverviewPage> {
     widget.onDataChanged();
   }
 
-  Future<void> _restore(NameCard card) async {
-    if (!_restoringIds.add(card.uuid)) return;
-    setState(() {});
-
-    try {
-      await widget.repository.recover(card.programId);
-      if (!mounted) return;
-      setState(() => _restoringIds.remove(card.uuid));
-      _showBanner('${card.name} restored to Active as Renewed.');
-      widget.onDataChanged();
-    } catch (error) {
-      if (mounted) {
-        setState(() => _restoringIds.remove(card.uuid));
-        _showError(error);
-      }
-    }
-  }
-
-  Future<void> _inspect(NameCard card, {required bool canRestore}) async {
-    final restored = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => _RecordDetailDialog(
-        card: card,
-        canRestore: canRestore,
-        onRestore: () async {
-          await widget.repository.recover(card.programId);
-          if (dialogContext.mounted) {
-            Navigator.of(dialogContext).pop(true);
-          }
-        },
-      ),
-    );
-
-    if (restored == true && mounted) {
-      _showBanner('${card.name} restored to Active as Renewed.');
-      widget.onDataChanged();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<_OverviewData>(
@@ -236,17 +190,26 @@ class _OverviewPageState extends State<OverviewPage> {
               card.lastRenewedAt!.isAfter(weekAgo),
         ).length;
 
-        final recoveryCards = data.all
-            .where((card) => card.stateAt(now) == NameCardState.recovery)
+        final reminderCards = data.all
+            .where((card) {
+              final state = card.stateAt(now);
+              return state == NameCardState.expired ||
+                  state == NameCardState.recovery ||
+                  state == NameCardState.deleted;
+            })
             .toList()
-          ..sort((a, b) =>
-              (b.deletedAt ?? DateTime(0)).compareTo(a.deletedAt ?? DateTime(0)));
-        final deletedCards = data.all
-            .where((card) => card.stateAt(now) == NameCardState.deleted)
-            .toList()
-          ..sort((a, b) =>
-              (_auditEventDate(b) ?? DateTime(0))
-                  .compareTo(_auditEventDate(a) ?? DateTime(0)));
+          ..sort((a, b) {
+            int priority(NameCard card) => switch (card.stateAt(now)) {
+              NameCardState.expired => 0,
+              NameCardState.recovery => 1,
+              NameCardState.deleted => 2,
+              _ => 3,
+            };
+
+            final stateOrder = priority(a).compareTo(priority(b));
+            if (stateOrder != 0) return stateOrder;
+            return _reminderSortDate(a).compareTo(_reminderSortDate(b));
+          });
 
         return SingleChildScrollView(
           padding: EdgeInsets.symmetric(
@@ -266,19 +229,19 @@ class _OverviewPageState extends State<OverviewPage> {
                   const SizedBox(height: UdsSpacing.lg),
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final columns = widget.isDesktopLayout
-                          ? 6
-                          : constraints.maxWidth >= 620
-                              ? 3
-                              : 2;
+                      final columns = constraints.maxWidth >= 620
+                          ? 3
+                          : constraints.maxWidth >= 380
+                              ? 2
+                              : 1;
                       final cellWidth =
                           (constraints.maxWidth - UdsSpacing.md * (columns - 1)) /
                               columns;
-                      final cellHeight = widget.isDesktopLayout
-                          ? 104.0
-                          : constraints.maxWidth >= 620
-                              ? 112.0
-                              : 108.0;
+                      final cellHeight = constraints.maxWidth >= 620
+                          ? 112.0
+                          : constraints.maxWidth >= 380
+                              ? 108.0
+                              : 116.0;
                       return GridView.count(
                         crossAxisCount: columns,
                         crossAxisSpacing: UdsSpacing.md,
@@ -325,23 +288,8 @@ class _OverviewPageState extends State<OverviewPage> {
                         createdThisWeek: createdThisWeek,
                         renewedThisWeek: renewedThisWeek,
                       );
-                      final queues = Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _RecoveryQueue(
-                            cards: recoveryCards,
-                            onInspect: (card) =>
-                                _inspect(card, canRestore: true),
-                            restoringIds: _restoringIds,
-                            onRestore: _restore,
-                          ),
-                          const SizedBox(height: UdsSpacing.md),
-                          _DeletedRecords(
-                            cards: deletedCards,
-                            onInspect: (card) =>
-                                _inspect(card, canRestore: false),
-                          ),
-                        ],
+                      final reminders = _ArchiveReminders(
+                        cards: reminderCards,
                       );
 
                       if (!widget.isDesktopLayout) {
@@ -350,7 +298,7 @@ class _OverviewPageState extends State<OverviewPage> {
                           children: [
                             composition,
                             const SizedBox(height: UdsSpacing.md),
-                            queues,
+                            reminders,
                           ],
                         );
                       }
@@ -360,7 +308,7 @@ class _OverviewPageState extends State<OverviewPage> {
                         children: [
                           Expanded(flex: 7, child: composition),
                           const SizedBox(width: UdsSpacing.md),
-                          Expanded(flex: 5, child: queues),
+                          Expanded(flex: 5, child: reminders),
                         ],
                       );
                     },
@@ -510,7 +458,7 @@ class _MetricCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(UdsRadius.md),
         child: Ink(
-          padding: const EdgeInsets.all(UdsSpacing.sm),
+          padding: const EdgeInsets.all(UdsSpacing.md),
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
             border: Border.all(
@@ -519,55 +467,61 @@ class _MetricCard extends StatelessWidget {
             ),
             borderRadius: BorderRadius.circular(UdsRadius.md),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.11),
-                  borderRadius: BorderRadius.circular(UdsRadius.sm),
-                ),
-                child: Icon(icon, size: 18, color: color),
-              ),
-              const SizedBox(width: UdsSpacing.sm),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      value.toString(),
-                      maxLines: 1,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontSize: 24,
-                        height: 1.05,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.11),
+                      borderRadius: BorderRadius.circular(UdsRadius.sm),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
+                    child: Icon(icon, size: 18, color: color),
+                  ),
+                  const SizedBox(width: UdsSpacing.sm),
+                  Expanded(
+                    child: Text(
                       label,
+                      textAlign: TextAlign.right,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontSize: 10,
                         letterSpacing: 0.55,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    Text(
-                      helper,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 9,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                  ),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    value.toString(),
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontSize: 26,
+                      height: 1.05,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    helper,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -613,9 +567,10 @@ class _CompositionPanel extends StatelessWidget {
       subtitle: 'Proportion, operational health, and activity over the last 7 days.',
       trailing: focusedState == null
           ? null
-          : TextButton(
+          : IconButton(
+              tooltip: 'Reset focus',
               onPressed: () => onFocus(focusedState!),
-              child: const Text('Reset focus'),
+              icon: const Icon(Icons.filter_alt_off_outlined),
             ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -740,23 +695,6 @@ class _CompositionPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: UdsSpacing.md),
-          Container(
-            padding: const EdgeInsets.all(UdsSpacing.md),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(
-                alpha: 0.45,
-              ),
-              borderRadius: BorderRadius.circular(UdsRadius.sm),
-            ),
-            child: Text(
-              'Expired cards remain eligible for renewal during their 7-day grace '
-              'window. Recovery closes at the earlier of its archive or expiry deadline.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                height: 1.4,
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -1014,200 +952,62 @@ class _VelocityTile extends StatelessWidget {
   }
 }
 
-class _RecoveryQueue extends StatelessWidget {
-  const _RecoveryQueue({
-    required this.cards,
-    required this.onInspect,
-    required this.onRestore,
-    required this.restoringIds,
-  });
+class _ArchiveReminders extends StatelessWidget {
+  const _ArchiveReminders({required this.cards});
 
   final List<NameCard> cards;
-  final ValueChanged<NameCard> onInspect;
-  final ValueChanged<NameCard> onRestore;
-  final Set<String> restoringIds;
 
   @override
   Widget build(BuildContext context) {
     return WorkspaceSection(
-      title: 'Recovery Queue',
-      subtitle: '${cards.length} records eligible for restoration.',
-      trailing: _CountPill(
-        label: cards.length.toString(),
-        color: _stateColor(context, NameCardState.recovery),
-      ),
+      title: 'Archive Reminders',
+      subtitle: '${cards.length} cards with expiry or archive activity.',
       child: cards.isEmpty
-          ? const _EmptyQueue(
-              icon: Icons.check_circle_outline,
-              message: 'No records are waiting for recovery.',
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: UdsSpacing.lg),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.notifications_none_outlined,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: UdsSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      'No expiry or archive reminders.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
             )
           : SizedBox(
-              height: math.min(260.0, cards.length * 86.0 + 4).toDouble(),
+              height: math.min(360.0, cards.length * 76.0 + 4).toDouble(),
               child: ListView.separated(
                 primary: false,
                 physics: const ClampingScrollPhysics(),
                 itemCount: cards.length,
-                separatorBuilder: (_, __) =>
-                    const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final card = cards[index];
-                  return _RecoveryQueueItem(
-                    card: card,
-                    restoring: restoringIds.contains(card.uuid),
-                    onInspect: () => onInspect(card),
-                    onRestore: () => onRestore(card),
-                  );
-                },
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, index) =>
+                    _ArchiveReminderItem(card: cards[index]),
               ),
             ),
     );
   }
 }
 
-class _RecoveryQueueItem extends StatelessWidget {
-  const _RecoveryQueueItem({
-    required this.card,
-    required this.restoring,
-    required this.onInspect,
-    required this.onRestore,
-  });
+class _ArchiveReminderItem extends StatelessWidget {
+  const _ArchiveReminderItem({required this.card});
 
   final NameCard card;
-  final bool restoring;
-  final VoidCallback onInspect;
-  final VoidCallback onRestore;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final deadline = _recoveryDeadline(card);
-    final remaining = deadline == null
-        ? 'Deadline unavailable'
-        : '${_daysRemaining(deadline)}d left';
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: UdsSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      card.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      card.programId,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: UdsSpacing.sm),
-              Text(
-                remaining,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: _stateColor(context, NameCardState.recovery),
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: UdsSpacing.xs),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: onInspect,
-                child: const Text('Inspect'),
-              ),
-              const SizedBox(width: UdsSpacing.xs),
-              FilledButton.tonal(
-                onPressed: restoring ? null : onRestore,
-                child: Text(restoring ? 'Restoring...' : 'Restore'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DeletedRecords extends StatelessWidget {
-  const _DeletedRecords({
-    required this.cards,
-    required this.onInspect,
-  });
-
-  final List<NameCard> cards;
-  final ValueChanged<NameCard> onInspect;
-
-  @override
-  Widget build(BuildContext context) {
-    final rose = _stateColor(context, NameCardState.deleted);
-
-    return WorkspaceSection(
-      title: 'Deleted Records',
-      subtitle: 'Read-only audit · retained records.',
-      trailing: _CountPill(
-        label: 'READ-ONLY',
-        color: rose,
-      ),
-      child: cards.isEmpty
-          ? const _EmptyQueue(
-              icon: Icons.inventory_2_outlined,
-              message: 'No terminal records to review.',
-            )
-          : SizedBox(
-              height: math.min(230.0, cards.length * 68.0 + 4).toDouble(),
-              child: ListView.separated(
-                primary: false,
-                physics: const ClampingScrollPhysics(),
-                itemCount: cards.length,
-                separatorBuilder: (_, __) =>
-                    const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final card = cards[index];
-                  return _DeletedAuditItem(
-                    card: card,
-                    onInspect: () => onInspect(card),
-                  );
-                },
-              ),
-            ),
-    );
-  }
-}
-
-class _DeletedAuditItem extends StatelessWidget {
-  const _DeletedAuditItem({
-    required this.card,
-    required this.onInspect,
-  });
-
-  final NameCard card;
-  final VoidCallback onInspect;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final eventDate = _auditEventDate(card);
-    final eventLabel = card.deletedAt == null ? 'Terminal since' : 'Archived';
+    final state = card.stateAt();
+    final color = _stateColor(context, state);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: UdsSpacing.sm),
@@ -1227,316 +1027,40 @@ class _DeletedAuditItem extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$eventLabel · ${_formatDate(eventDate)}',
+                  card.programId,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
+                const SizedBox(height: UdsSpacing.xs),
                 Text(
-                  'Retained in audit',
+                  _archiveReminderText(card, state),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: _stateColor(context, NameCardState.deleted),
-                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
           ),
-          TextButton(
-            onPressed: onInspect,
-            child: const Text('Inspect'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CountPill extends StatelessWidget {
-  const _CountPill({
-    required this.label,
-    required this.color,
-  });
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: UdsSpacing.sm,
-        vertical: UdsSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(UdsRadius.pill),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.35,
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyQueue extends StatelessWidget {
-  const _EmptyQueue({
-    required this.icon,
-    required this.message,
-  });
-
-  final IconData icon;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: UdsSpacing.lg),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: 22,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
           const SizedBox(width: UdsSpacing.sm),
-          Expanded(
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: UdsSpacing.sm,
+              vertical: UdsSpacing.xs,
+            ),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(UdsRadius.sm),
+            ),
             child: Text(
-              message,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RecordDetailDialog extends StatefulWidget {
-  const _RecordDetailDialog({
-    required this.card,
-    required this.canRestore,
-    required this.onRestore,
-  });
-
-  final NameCard card;
-  final bool canRestore;
-  final Future<void> Function() onRestore;
-
-  @override
-  State<_RecordDetailDialog> createState() => _RecordDetailDialogState();
-}
-
-class _RecordDetailDialogState extends State<_RecordDetailDialog> {
-  bool _restoring = false;
-
-  Future<void> _restore() async {
-    setState(() => _restoring = true);
-    try {
-      await widget.onRestore();
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _restoring = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(readableError(error))),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final card = widget.card;
-    final status = card.stateAt();
-    final statusColor = _stateColor(context, status);
-    final eventLabel = card.deletedAt == null ? 'Terminal since' : 'Archived';
-
-    return Dialog(
-      insetPadding: const EdgeInsets.all(UdsSpacing.md),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600, maxHeight: 760),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                UdsSpacing.lg,
-                UdsSpacing.md,
-                UdsSpacing.md,
-                UdsSpacing.md,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          card.name,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: UdsSpacing.xs),
-                        Text(
-                          card.programId,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  _CountPill(label: status.label, color: statusColor),
-                  const SizedBox(width: UdsSpacing.xs),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.of(context).pop(false),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-            ),
-            Divider(height: 1, color: theme.dividerColor),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(UdsSpacing.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _DetailRow(label: 'Created', value: _formatDate(card.createdAt)),
-                    _DetailRow(label: eventLabel, value: _formatDate(_auditEventDate(card))),
-                    _DetailRow(label: 'Expires', value: _formatDate(card.expiresAt)),
-                    _DetailRow(
-                      label: 'Last renewed',
-                      value: _formatDate(card.lastRenewedAt),
-                    ),
-                    _DetailRow(
-                      label: 'Renewal count',
-                      value: card.renewalCount.toString(),
-                    ),
-                    _DetailRow(
-                      label: 'Retention',
-                      value: widget.canRestore
-                          ? 'Recovery window active'
-                          : 'Retained in read-only audit',
-                    ),
-                    const SizedBox(height: UdsSpacing.md),
-                    Divider(height: 1, color: theme.dividerColor),
-                    const SizedBox(height: UdsSpacing.md),
-                    Text(
-                      'Member details',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    _DetailRow(label: 'Address', value: card.address ?? 'Not provided'),
-                    _DetailRow(label: 'Date of birth', value: _formatDate(card.dateOfBirth)),
-                    _DetailRow(label: 'Gender', value: card.gender),
-                    _DetailRow(
-                      label: 'Height',
-                      value: card.heightCm == null ? 'Not provided' : '${card.heightCm} cm',
-                    ),
-                    _DetailRow(
-                      label: 'Weight',
-                      value: card.weightKg == null
-                          ? 'Not provided'
-                          : '${card.weightKg!.toStringAsFixed(1)} kg',
-                    ),
-                    _DetailRow(label: 'Race', value: card.race),
-                    _DetailRow(label: 'Quote', value: card.quote),
-                  ],
-                ),
-              ),
-            ),
-            Divider(height: 1, color: theme.dividerColor),
-            Padding(
-              padding: const EdgeInsets.all(UdsSpacing.md),
-              child: Row(
-                children: [
-                  if (widget.canRestore)
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _restoring ? null : _restore,
-                        icon: _restoring
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.restore_rounded),
-                        label: Text(
-                          _restoring ? 'Restoring...' : 'Restore to Active',
-                        ),
-                      ),
-                    )
-                  else
-                    Expanded(
-                      child: Text(
-                        'Read-only audit record',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: UdsSpacing.sm),
-                  OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: const Text('Close'),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.label,
-    required this.value,
-  });
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: UdsSpacing.xs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 118,
-            child: Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value.isEmpty ? 'Not provided' : value,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
+              state.label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
@@ -1585,11 +1109,11 @@ class _LoadError extends StatelessWidget {
 }
 
 String _cohortLabel(NameCardState state) => switch (state) {
-  NameCardState.newCard => 'New members',
-  NameCardState.renewed => 'Renewed members',
-  NameCardState.expired => 'Renewal window',
-  NameCardState.recovery => 'Awaiting restore',
-  NameCardState.deleted => 'Audit records',
+  NameCardState.newCard => 'Active Roster',
+  NameCardState.renewed => 'Renewed Roster',
+  NameCardState.expired => 'Renewal Window',
+  NameCardState.recovery => 'Recovery Window',
+  NameCardState.deleted => 'Archived Records',
 };
 
 Color _primaryColor(BuildContext context) =>
@@ -1641,6 +1165,35 @@ int _daysRemaining(DateTime deadline) {
 DateTime? _auditEventDate(NameCard card) {
   if (card.deletedAt != null) return card.deletedAt;
   return card.expiresAt?.add(const Duration(days: 7));
+}
+
+DateTime _reminderSortDate(NameCard card) {
+  final state = card.stateAt();
+  if (state == NameCardState.expired && card.expiresAt != null) {
+    return card.expiresAt!.add(const Duration(days: 7));
+  }
+  if (state == NameCardState.recovery) {
+    return _recoveryDeadline(card) ?? DateTime(9999);
+  }
+  return _auditEventDate(card) ?? DateTime(0);
+}
+
+String _archiveReminderText(NameCard card, NameCardState state) {
+  if (state == NameCardState.expired && card.expiresAt != null) {
+    final deadline = card.expiresAt!.add(const Duration(days: 7));
+    return 'Renewal window closes ${_formatDate(deadline)} · '
+        '${_daysRemaining(deadline)}d left';
+  }
+
+  if (state == NameCardState.recovery) {
+    final deadline = _recoveryDeadline(card);
+    if (deadline == null) return 'Recovery deadline unavailable';
+    return 'Recovery window closes ${_formatDate(deadline)} · '
+        '${_daysRemaining(deadline)}d left';
+  }
+
+  final label = card.deletedAt == null ? 'Terminal since' : 'Archived';
+  return '$label ${_formatDate(_auditEventDate(card))}';
 }
 
 String _formatDate(DateTime? value) {

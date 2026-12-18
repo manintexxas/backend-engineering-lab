@@ -1,3 +1,4 @@
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -35,9 +36,13 @@ class _ExpandableSidebarState extends State<ExpandableSidebar> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Prevent expanded content from rendering in narrow spaces.
         final canExpand = !widget.compact && constraints.maxWidth >= 200;
+
         final expanded = _expanded && canExpand;
-        final targetWidth = expanded ? 220.0 : 56.0;
+
+        final targetWidth = expanded ? 232.0 : 76.0;
+
         final width = constraints.maxWidth.isFinite
             ? math.min(targetWidth, constraints.maxWidth)
             : targetWidth;
@@ -49,10 +54,10 @@ class _ExpandableSidebarState extends State<ExpandableSidebar> {
           child: Column(
             children: [
               SizedBox(
-                height: 56,
+                height: 68,
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: expanded ? 14 : 0,
+                    horizontal: expanded ? 16 : 8,
                   ),
                   child: Row(
                     mainAxisAlignment: expanded
@@ -62,10 +67,10 @@ class _ExpandableSidebarState extends State<ExpandableSidebar> {
                       Icon(
                         Icons.auto_awesome_mosaic_outlined,
                         color: theme.colorScheme.primary,
-                        size: 24,
+                        size: 25,
                       ),
                       if (expanded) ...[
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             'UTOPIA',
@@ -82,7 +87,9 @@ class _ExpandableSidebarState extends State<ExpandableSidebar> {
                   ),
                 ),
               ),
+
               const SizedBox(height: 16),
+
               for (var i = 0; i < _items.length; i++)
                 _SidebarButton(
                   item: _items[i],
@@ -90,12 +97,18 @@ class _ExpandableSidebarState extends State<ExpandableSidebar> {
                   expanded: expanded,
                   onTap: () => widget.onSelect(i),
                 ),
+
               const Spacer(),
-              if (!widget.compact && constraints.maxWidth >= 200)
+
+              if (!widget.compact && canExpand)
                 IconButton(
-                  tooltip: expanded ? 'Collapse sidebar' : 'Expand sidebar',
+                  tooltip: expanded
+                      ? 'Collapse sidebar'
+                      : 'Expand sidebar',
                   onPressed: () {
-                    setState(() => _expanded = !_expanded);
+                    setState(() {
+                      _expanded = !_expanded;
+                    });
                   },
                   icon: Icon(
                     expanded
@@ -103,6 +116,7 @@ class _ExpandableSidebarState extends State<ExpandableSidebar> {
                         : Icons.keyboard_double_arrow_right,
                   ),
                 ),
+
               const SizedBox(height: 12),
             ],
           ),
@@ -128,13 +142,14 @@ class _SidebarButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     final foreground = selected
         ? theme.colorScheme.primary
         : theme.colorScheme.onSurfaceVariant;
 
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: 5,
+        horizontal: 6,
         vertical: 3,
       ),
       child: Tooltip(
@@ -151,7 +166,7 @@ class _SidebarButton extends StatelessWidget {
               height: 44,
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: expanded ? 12 : 0,
+                  horizontal: expanded ? 14 : 0,
                 ),
                 child: Row(
                   mainAxisAlignment: expanded
