@@ -42,8 +42,14 @@ class _OverviewPageState extends State<OverviewPage> {
   void initState() {
     super.initState();
     _future = _load();
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
+    final now = DateTime.now();
+    final secondsUntilNextMinute = 60 - now.second;
+    _clockTimer = Timer(Duration(seconds: secondsUntilNextMinute), () {
+      if (!mounted) return;
+      setState(() => _now = DateTime.now());
+      _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted) setState(() => _now = DateTime.now());
+      });
     });
   }
 
@@ -269,8 +275,8 @@ class _StatusMetric extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _RollingText(
-                  value: count.toString(),
+                Text(
+                  count.toString(),
                   style: theme.textTheme.headlineSmall!.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -314,8 +320,7 @@ class _DateTimeMetric extends StatelessWidget {
         '${now.day.toString().padLeft(2, '0')} '
         '${_months[now.month - 1]} ${now.year}';
     final time = '${now.hour.toString().padLeft(2, '0')}:'
-        '${now.minute.toString().padLeft(2, '0')}:'
-        '${now.second.toString().padLeft(2, '0')}';
+        '${now.minute.toString().padLeft(2, '0')}';
 
     return Container(
       padding: const EdgeInsets.all(UdsSpacing.md),
@@ -337,25 +342,23 @@ class _DateTimeMetric extends StatelessWidget {
               ),
               const SizedBox(width: UdsSpacing.sm),
               Expanded(
-                child: _RollingText(
-                  value: date,
+                child: Text(
+                  date,
                   style: theme.textTheme.labelMedium!.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
                   ),
-                  duration: const Duration(milliseconds: 1700),
                 ),
               ),
             ],
           ),
           const SizedBox(height: UdsSpacing.md),
-          _RollingText(
+          _RollingTime(
             value: time,
             style: theme.textTheme.headlineSmall!.copyWith(
               fontWeight: FontWeight.w800,
               letterSpacing: 1.2,
             ),
-            duration: const Duration(milliseconds: 650),
           ),
         ],
       ),
@@ -363,47 +366,63 @@ class _DateTimeMetric extends StatelessWidget {
   }
 }
 
-class _RollingText extends StatelessWidget {
-  const _RollingText({
+class _RollingTime extends StatelessWidget {
+  const _RollingTime({
     required this.value,
     required this.style,
-    this.duration = const Duration(milliseconds: 600),
   });
 
   final String value;
   final TextStyle style;
-  final Duration duration;
+
+  Widget _digit(String character, int index, double digitHeight) {
+    final fontSize = style.fontSize ?? 20;
+
+    return SizedBox(
+      key: ValueKey('clock-slot-$index'),
+      width: fontSize * 0.72,
+      height: digitHeight,
+      child: ClipRect(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 420),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) {
+            final slide = Tween<Offset>(
+              begin: const Offset(0, 0.65),
+              end: Offset.zero,
+            ).animate(animation);
+
+            return SlideTransition(
+              position: slide,
+              child: child,
+            );
+          },
+          child: Text(
+            character,
+            key: ValueKey(character),
+            textAlign: TextAlign.center,
+            style: style,
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: duration,
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, animation) {
-        final slide = Tween<Offset>(
-          begin: const Offset(0, 0.12),
-          end: Offset.zero,
-        ).animate(
-          CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          ),
-        );
+    final fontSize = style.fontSize ?? 20;
+    final digitHeight = fontSize * 1.35;
 
-        return FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: slide,
-            child: child,
-          ),
-        );
-      },
-      child: Text(
-        value,
-        key: ValueKey(value),
-        style: style,
-      ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var index = 0; index < value.length; index++)
+          if (value[index] == ':')
+            Text(':', style: style)
+          else
+            _digit(value[index], index, digitHeight),
+      ],
     );
   }
 }
@@ -429,8 +448,8 @@ class _LifecycleChart extends StatelessWidget {
         children: [
           Row(
             children: [
-              _RollingText(
-                value: total.toString(),
+              Text(
+                total.toString(),
                 style: theme.textTheme.headlineSmall!.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -498,8 +517,8 @@ class _LifecycleChart extends StatelessWidget {
                   const SizedBox(width: UdsSpacing.md),
                   SizedBox(
                     width: 26,
-                    child: _RollingText(
-                      value: item.$2.toString(),
+                    child: Text(
+                      item.$2.toString(),
                       style: theme.textTheme.bodySmall!.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -590,8 +609,8 @@ class _ArchiveCount extends StatelessWidget {
             ),
           ),
         ),
-        _RollingText(
-          value: count.toString(),
+        Text(
+          count.toString(),
           style: theme.textTheme.titleMedium!.copyWith(
             fontWeight: FontWeight.w800,
             color: color,
