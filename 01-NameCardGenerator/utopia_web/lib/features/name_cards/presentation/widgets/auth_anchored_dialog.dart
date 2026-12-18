@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 
@@ -12,7 +10,6 @@ class AuthAnchoredDialog extends StatelessWidget {
     required this.child,
     this.actions,
     this.extra,
-    this.headerAction,
   });
 
   final IconData icon;
@@ -21,60 +18,61 @@ class AuthAnchoredDialog extends StatelessWidget {
   final Widget child;
   final List<Widget>? actions;
   final Widget? extra;
-  final Widget? headerAction;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Material(
       color: theme.colorScheme.surface,
-      elevation: 18,
-      borderRadius: BorderRadius.circular(UdsRadius.lg),
+      elevation: 24,
+      borderRadius: BorderRadius.circular(UdsRadius.xl),
       clipBehavior: Clip.antiAlias,
       child: Container(
         decoration: BoxDecoration(
           border: Border.all(color: theme.dividerColor),
-          borderRadius: BorderRadius.circular(UdsRadius.lg),
+          borderRadius: BorderRadius.circular(UdsRadius.xl),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                UdsSpacing.lg, UdsSpacing.lg, UdsSpacing.md, UdsSpacing.md,
+                UdsSpacing.lg,
+                UdsSpacing.md,
+                UdsSpacing.lg,
+                UdsSpacing.md,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(UdsRadius.md),
-                    ),
-                    child: Icon(icon, color: theme.colorScheme.primary),
-                  ),
-                  const SizedBox(width: UdsSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title, style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        )),
-                        const SizedBox(height: UdsSpacing.xs),
-                        Text(description, style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        )),
-                      ],
+                  Align(
+                    alignment: Alignment.topRight,
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(UdsRadius.md),
+                      ),
+                      child: Icon(icon, color: theme.colorScheme.primary),
                     ),
                   ),
-                  if (headerAction != null) headerAction!,
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.close),
+                  const SizedBox(height: UdsSpacing.xs),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: UdsSpacing.xs),
+                  Text(
+                    description,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      height: 1.4,
+                    ),
                   ),
                 ],
               ),
@@ -105,48 +103,30 @@ class AuthAnchoredDialog extends StatelessWidget {
 Future<T?> showAuthAnchoredDialog<T>({
   required BuildContext context,
   required Widget child,
-  GlobalKey? anchorKey,
   bool barrierDismissible = true,
 }) {
-  Rect? anchorRect;
-  final renderObject = anchorKey?.currentContext?.findRenderObject();
-  if (renderObject is RenderBox && renderObject.hasSize) {
-    anchorRect = renderObject.localToGlobal(Offset.zero) & renderObject.size;
-  }
-
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
-    barrierLabel: 'Close dialog',
-    barrierColor: Colors.black.withValues(alpha: 0.42),
+    barrierLabel: 'Dismiss dialog',
+    barrierColor: Colors.black.withValues(alpha: 0.44),
     transitionDuration: UdsMotion.slow,
     pageBuilder: (dialogContext, animation, secondaryAnimation) {
       return SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final width = math.min(720.0, constraints.maxWidth - 32).toDouble();
-            final maxHeight = constraints.maxHeight - 32;
-            final left = anchorRect == null
-                ? (constraints.maxWidth - width) / 2
-                : anchorRect.left.clamp(16.0, constraints.maxWidth - width - 16).toDouble();
-            final desiredTop = anchorRect == null
-                ? (constraints.maxHeight - maxHeight) / 2
-                : anchorRect.bottom + 12;
-            final top = desiredTop.clamp(16.0, constraints.maxHeight - 180).toDouble();
-            return Stack(
-              children: [
-                Positioned(
-                  left: left,
-                  top: top,
-                  width: width,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: constraints.maxHeight - top - 16),
-                    child: SingleChildScrollView(
-                      child: child,
-                    ),
-                  ),
+            final maxHeight = constraints.maxHeight - 40;
+            final width = constraints.maxWidth < 940
+                ? constraints.maxWidth - 32
+                : 900.0;
+            return Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: width,
+                  maxHeight: maxHeight,
                 ),
-              ],
+                child: SingleChildScrollView(child: child),
+              ),
             );
           },
         ),

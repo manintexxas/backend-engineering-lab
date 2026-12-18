@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:universal_design_system/uds.dart';
 
 import '../../data/models/name_card.dart';
 import '../../data/repositories/name_card_repository.dart';
@@ -19,36 +18,50 @@ class CreateNameCardPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(UdsSpacing.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Create',
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1040),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    'Create',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Create a new identity card for a UTOPIA member.',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              NameCardEditor(
+                repository: repository,
+                onSaved: (NameCard card) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Name card created successfully.'),
+                    ),
+                  );
+                  onCreated(card.programId);
+                },
+              ),
+            ],
           ),
-          const SizedBox(height: UdsSpacing.xs),
-          Text(
-            'Create a new identity card for a UTOPIA member.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: UdsSpacing.lg),
-          NameCardEditor(
-            repository: repository,
-            onSaved: (NameCard card) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Name card created successfully.'),
-                ),
-              );
-              onCreated(card.programId);
-            },
-          ),
-        ],
+        ),
       ),
     );
   }

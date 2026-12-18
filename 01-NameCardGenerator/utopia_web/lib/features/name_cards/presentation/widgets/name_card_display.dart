@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 
-class NameCardDisplay extends StatelessWidget {
+class NameCardDisplay extends StatefulWidget {
   const NameCardDisplay({
     super.key,
     required this.name,
@@ -14,7 +14,6 @@ class NameCardDisplay extends StatelessWidget {
     required this.quote,
     this.heightCm,
     this.weightKg,
-    this.photoUrl,
   });
 
   final String name;
@@ -27,48 +26,104 @@ class NameCardDisplay extends StatelessWidget {
   final String quote;
   final int? heightCm;
   final double? weightKg;
-  final String? photoUrl;
+
+  @override
+  State<NameCardDisplay> createState() => _NameCardDisplayState();
+}
+
+class _NameCardDisplayState extends State<NameCardDisplay> {
+  bool _showBack = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
+    final base = dark ? UdsColors.darkSurface : UdsColors.lightSurface;
+    final subtle = dark ? UdsColors.darkElevated : UdsColors.lightElevated;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(UdsSpacing.lg),
-      decoration: BoxDecoration(
-        color: dark ? UdsColors.darkSurface : UdsColors.lightSurface,
-        borderRadius: BorderRadius.circular(UdsRadius.lg),
-        border: Border.all(color: theme.dividerColor),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: dark
-              ? const [Color(0xFF263438), Color(0xFF192427)]
-              : const [Color(0xFFF6F7F8), Color(0xFFFFFFFF)],
+    return AspectRatio(
+      aspectRatio: 1.62,
+      child: GestureDetector(
+        onTap: () => setState(() => _showBack = !_showBack),
+        child: AnimatedSwitcher(
+          duration: UdsMotion.normal,
+          switchInCurve: UdsMotion.normalCurve,
+          switchOutCurve: UdsMotion.normalCurve,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.985, end: 1).animate(animation),
+              child: child,
+            ),
+          ),
+          child: _showBack
+              ? _buildBack(context, base, key: const ValueKey('card-back'))
+              : _buildFront(
+                  context,
+                  base,
+                  subtle,
+                  key: const ValueKey('card-front'),
+                ),
         ),
       ),
+    );
+  }
+
+  Widget _surface({
+    required Widget child,
+    required Color base,
+    Gradient? gradient,
+    Key? key,
+  }) {
+    final theme = Theme.of(context);
+    return Container(
+      key: key,
+      width: double.infinity,
+      height: double.infinity,
+      padding: const EdgeInsets.all(UdsSpacing.lg),
+      decoration: BoxDecoration(
+        color: base,
+        borderRadius: BorderRadius.circular(UdsRadius.lg),
+        border: Border.all(color: theme.dividerColor),
+        gradient: gradient,
+      ),
+      child: child,
+    );
+  }
+
+  Widget _buildFront(
+    BuildContext context,
+    Color base,
+    Color subtle, {
+    required Key key,
+  }) {
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    return _surface(
+      base: base,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [subtle, base],
+      ),
+      key: key,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                Icons.auto_awesome_mosaic_outlined,
-                color: theme.colorScheme.primary,
-              ),
+              Icon(Icons.auto_awesome_mosaic_outlined, color: primary),
               const SizedBox(width: UdsSpacing.sm),
               Text(
                 'UTOPIA',
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.5,
+                  letterSpacing: 1.4,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const Spacer(),
               Text(
-                'MEMBER CARD',
+                'NAME CARD',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   letterSpacing: 1,
@@ -76,100 +131,151 @@ class NameCardDisplay extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: UdsSpacing.lg),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const Spacer(),
+          Text(
+            widget.name.trim().isEmpty ? 'Your name' : widget.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: UdsSpacing.sm),
+          Wrap(
+            spacing: UdsSpacing.sm,
+            runSpacing: UdsSpacing.xs,
             children: [
-              _SquarePhoto(photoUrl: photoUrl),
-              const SizedBox(width: UdsSpacing.md),
+              _DetailTag(label: widget.gender),
+              _DetailTag(label: widget.race),
+              if (widget.age != null) _DetailTag(label: 'Age ${widget.age}'),
+            ],
+          ),
+          const Spacer(),
+          Divider(color: theme.dividerColor),
+          Row(
+            children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name.isEmpty ? 'Your name' : name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: UdsSpacing.xs),
-                    Text(
-                      programId,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  widget.programId,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+              const SizedBox(width: UdsSpacing.sm),
+              Text(
+                widget.dateOfBirth,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: UdsSpacing.lg),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBack(
+    BuildContext context,
+    Color base, {
+    required Key key,
+  }) {
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return _surface(
+      base: base,
+      key: key,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'A PERSONAL NOTE',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: primary,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: UdsSpacing.xs),
+          Text(
+            widget.programId,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: muted,
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: UdsSpacing.sm),
           Divider(color: theme.dividerColor),
-          const SizedBox(height: UdsSpacing.md),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final columns = constraints.maxWidth < 390 ? 1 : 2;
-              return GridView(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  crossAxisSpacing: UdsSpacing.md,
-                  mainAxisSpacing: UdsSpacing.md,
-                  mainAxisExtent: 54,
+          Row(
+            children: [
+              Expanded(
+                child: _BackDatum(
+                  label: 'DISTRICT',
+                  value: widget.address?.isNotEmpty == true
+                      ? widget.address!
+                      : 'Not set',
                 ),
-                children: [
-                  _CardDatum(label: 'Date of birth', value: dateOfBirth),
-                  _CardDatum(
-                    label: 'Age',
-                    value: age == null ? 'Not set' : '$age years',
-                  ),
-                  _CardDatum(
-                    label: 'Height',
-                    value: heightCm == null ? 'Not set' : '$heightCm cm',
-                  ),
-                  _CardDatum(
-                    label: 'Weight',
-                    value: weightKg == null
-                        ? 'Not set'
-                        : '${weightKg!.toStringAsFixed(1)} kg',
-                  ),
-                  _CardDatum(label: 'Address', value: address ?? 'Not set'),
-                ],
-              );
-            },
+              ),
+              const SizedBox(width: UdsSpacing.md),
+              Expanded(
+                child: _BackDatum(
+                  label: 'HEIGHT',
+                  value: widget.heightCm == null
+                      ? 'Not set'
+                      : '${widget.heightCm} cm',
+                ),
+              ),
+              const SizedBox(width: UdsSpacing.md),
+              Expanded(
+                child: _BackDatum(
+                  label: 'WEIGHT',
+                  value: widget.weightKg == null
+                      ? 'Not set'
+                      : '${widget.weightKg!.toStringAsFixed(1)} kg',
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: UdsSpacing.md),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(UdsSpacing.md),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface.withValues(alpha: 0.72),
-              borderRadius: BorderRadius.circular(UdsRadius.md),
-              border: Border.all(color: theme.dividerColor),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'PERSONAL QUOTE',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1,
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(UdsSpacing.md),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(UdsRadius.md),
+                border: Border.all(color: theme.dividerColor),
+              ),
+              child: Center(
+                child: Text(
+                  widget.quote.trim().isEmpty
+                      ? 'Your quote will appear here.'
+                      : widget.quote,
+                  textAlign: TextAlign.center,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    height: 1.4,
                   ),
                 ),
-                const SizedBox(height: UdsSpacing.sm),
-                Text(
-                  quote.isEmpty ? 'Your quote will appear here.' : quote,
-                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
-                ),
-              ],
+              ),
+            ),
+          ),
+          const SizedBox(height: UdsSpacing.sm),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              'UTOPIA MEMBER',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: muted,
+                letterSpacing: 0.7,
+              ),
             ),
           ),
         ],
@@ -178,42 +284,38 @@ class NameCardDisplay extends StatelessWidget {
   }
 }
 
-class _SquarePhoto extends StatelessWidget {
-  const _SquarePhoto({this.photoUrl});
+class _DetailTag extends StatelessWidget {
+  const _DetailTag({required this.label});
 
-  final String? photoUrl;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(UdsRadius.sm),
-      child: Container(
-        width: 104,
-        height: 104,
-        color: theme.colorScheme.surfaceContainerHighest,
-        child: photoUrl == null
-            ? Icon(
-                Icons.person_outline_rounded,
-                size: 42,
-                color: theme.colorScheme.onSurfaceVariant,
-              )
-            : Image.network(
-                photoUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Icon(
-                  Icons.broken_image_outlined,
-                  size: 34,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: UdsSpacing.sm,
+        vertical: UdsSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(UdsRadius.sm),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.primary,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
 }
 
-class _CardDatum extends StatelessWidget {
-  const _CardDatum({required this.label, required this.value});
+class _BackDatum extends StatelessWidget {
+  const _BackDatum({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -223,12 +325,13 @@ class _CardDatum extends StatelessWidget {
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
           label,
           style: theme.textTheme.labelSmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
+            fontSize: 9,
+            letterSpacing: 0.7,
           ),
         ),
         const SizedBox(height: 2),
@@ -237,7 +340,7 @@ class _CardDatum extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],

@@ -16,11 +16,13 @@ class NameCardEditor extends StatefulWidget {
     required this.repository,
     required this.onSaved,
     this.initialCard,
+    this.onCancel,
   });
 
   final NameCardRepository repository;
   final ValueChanged<NameCard> onSaved;
   final NameCard? initialCard;
+  final VoidCallback? onCancel;
 
   @override
   State<NameCardEditor> createState() => _NameCardEditorState();
@@ -226,6 +228,7 @@ class _NameCardEditorState extends State<NameCardEditor> {
   }
 
 
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -239,195 +242,264 @@ class _NameCardEditorState extends State<NameCardEditor> {
         ? null
         : widget.repository.photoUrl(widget.initialCard!);
 
-    final form = Form(
-      key: _formKey,
-      child: Column(
+    const gap = SizedBox(height: UdsSpacing.sm);
+
+    final photoField = _PhotoField(
+      bytes: _photoBytes,
+      photoUrl: _photoBytes == null && !_photoRemoved
+          ? originalPhotoUrl
+          : null,
+      filename: _photoName,
+      onPick: _pickPhoto,
+      onRemove: _removePhoto,
+    );
+
+    final nameField = TextFormField(
+      controller: _name,
+      maxLength: 50,
+      decoration: const InputDecoration(
+        labelText: 'Name *',
+        hintText: 'e.g. Jane Doe',
+        counterText: '',
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      ),
+      validator: (value) {
+        final text = value?.trim() ?? '';
+        return text.length < 2 || text.length > 50
+            ? 'Name must contain 2 to 50 characters.'
+            : null;
+      },
+    );
+
+    final birthField = FormField<String>(
+      initialValue: _birth.text,
+      validator: _validateDate,
+      builder: (field) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
         children: [
-          _PhotoField(
-            bytes: _photoBytes,
-            photoUrl: _photoBytes == null && !_photoRemoved
-                ? originalPhotoUrl
-                : null,
-            filename: _photoName,
-            onPick: _pickPhoto,
-            onRemove: _removePhoto,
-          ),
-          const SizedBox(height: UdsSpacing.md),
-          TextFormField(
-            controller: _name,
-            maxLength: 50,
-            decoration: const InputDecoration(
-              labelText: 'Name *',
-              hintText: 'e.g. Jane Doe',
-              counterText: '',
-            ),
-            validator: (value) {
-              final text = value?.trim() ?? '';
-              return text.length < 2 || text.length > 50
-                  ? 'Name must contain 2 to 50 characters.'
-                  : null;
-            },
-          ),
-          const SizedBox(height: UdsSpacing.md),
-          FormField<String>(
-            initialValue: _birth.text,
-            validator: _validateDate,
-            builder: (field) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                InkWell(
-                  borderRadius: BorderRadius.circular(UdsRadius.sm),
-                  onTap: _toggleBirthPicker,
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: 'Date of birth *',
-                      prefixIcon: const Icon(Icons.calendar_month_outlined),
-                      suffixIcon: Icon(
-                        _birthPickerOpen
-                            ? Icons.keyboard_arrow_up
-                            : Icons.keyboard_arrow_down,
-                      ),
-                      errorText: field.errorText,
-                    ),
-                    child: Text(
-                      birthLabel,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: birthDate == null
-                            ? theme.colorScheme.onSurfaceVariant
-                            : theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
+          InkWell(
+            borderRadius: BorderRadius.circular(UdsRadius.sm),
+            onTap: _toggleBirthPicker,
+            child: InputDecorator(
+              decoration: InputDecoration(
+                labelText: 'Date of birth *',
+                suffixIcon: Icon(
+                  _birthPickerOpen
+                      ? Icons.keyboard_arrow_up
+                      : Icons.calendar_month_outlined,
+                  size: 19,
                 ),
-                if (_birthPickerOpen) ...[
-                  const SizedBox(height: UdsSpacing.sm),
-                  _BirthDateWheelPicker(
-                    initialDate: birthDate,
-                    onChanged: (date) {
-                      _selectBirthDate(date);
-                      field.didChange(_birth.text);
-                    },
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: UdsSpacing.md),
-          _ChoiceGroup(
-            label: 'District',
-            entries: _addresses,
-            selectedValue: _address,
-            onSelected: (value) => setState(() => _address = value),
-          ),
-          const SizedBox(height: UdsSpacing.md),
-          _ChoiceGroup(
-            label: 'Gender',
-            entries: _genders,
-            selectedValue: _gender,
-            onSelected: (value) => setState(() => _gender = value),
-          ),
-          const SizedBox(height: UdsSpacing.md),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final heightInput = _NumberWithUnit(
-                controller: _height,
-                label: 'Height',
-                unit: 'cm',
-                validator: _validateHeight,
-                integerOnly: true,
-              );
-              final weightInput = _NumberWithUnit(
-                controller: _weight,
-                label: 'Weight',
-                unit: 'kg',
-                validator: _validateWeight,
-                integerOnly: false,
-              );
-              if (constraints.maxWidth < 390) {
-                return Column(
-                  children: [
-                    heightInput,
-                    const SizedBox(height: UdsSpacing.md),
-                    weightInput,
-                  ],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: heightInput),
-                  const SizedBox(width: UdsSpacing.md),
-                  Expanded(child: weightInput),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: UdsSpacing.md),
-          _ChoiceGroup(
-            label: 'Race',
-            entries: _races,
-            selectedValue: _race,
-            onSelected: (value) => setState(() => _race = value),
-          ),
-          const SizedBox(height: UdsSpacing.md),
-          TextFormField(
-            controller: _quote,
-            minLines: 2,
-            maxLines: 4,
-            maxLength: 240,
-            decoration: const InputDecoration(
-              labelText: 'Quote',
-              hintText: 'A line that represents this member',
-              alignLabelWithHint: true,
-              counterText: '',
-            ),
-          ),
-          if (widget.initialCard != null) ...[
-            const SizedBox(height: UdsSpacing.sm),
-            Text(
-              'Program ID: ${widget.initialCard!.programId}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                errorText: field.errorText,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+              ),
+              child: Text(
+                birthLabel,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: birthDate == null
+                      ? theme.colorScheme.onSurfaceVariant
+                      : theme.colorScheme.onSurface,
+                ),
               ),
             ),
+          ),
+          if (_birthPickerOpen) ...[
+            const SizedBox(height: UdsSpacing.sm),
+            _BirthDateWheelPicker(
+              initialDate: birthDate,
+              onChanged: (date) {
+                _selectBirthDate(date);
+                field.didChange(_birth.text);
+              },
+            ),
           ],
-          const SizedBox(height: UdsSpacing.lg),
-          FilledButton.icon(
-            onPressed: _saving ? null : _submit,
-            icon: _saving
-                ? const SizedBox(
-                    width: 17,
-                    height: 17,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(draft ? Icons.add_card_outlined : Icons.save_outlined),
-            label: Text(
-              _saving
-                  ? 'Saving...'
-                  : draft
-                      ? 'Create name card'
-                      : 'Save changes',
-            ),
-          ),
-          const SizedBox(height: UdsSpacing.xs),
-          Text(
-            'Photo: JPG, PNG, or WebP, maximum 5 MB.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
         ],
+      ),
+    );
+
+    final measurements = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: _NumberWithUnit(
+            controller: _height,
+            label: 'Height',
+            unit: 'cm',
+            validator: _validateHeight,
+            integerOnly: true,
+          ),
+        ),
+        const SizedBox(width: UdsSpacing.sm),
+        Expanded(
+          child: _NumberWithUnit(
+            controller: _weight,
+            label: 'Weight',
+            unit: 'kg',
+            validator: _validateWeight,
+            integerOnly: false,
+          ),
+        ),
+      ],
+    );
+
+    final quoteField = TextFormField(
+      controller: _quote,
+      minLines: 1,
+      maxLines: 2,
+      maxLength: 240,
+      decoration: const InputDecoration(
+        labelText: 'Quote',
+        hintText: 'A line that represents this member',
+        counterText: '',
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      ),
+    );
+
+    final districtField = _ChoiceGroup(
+      label: 'District',
+      entries: _addresses,
+      selectedValue: _address,
+      onSelected: (value) => setState(() => _address = value),
+    );
+    final genderField = _ChoiceGroup(
+      label: 'Gender',
+      entries: _genders,
+      selectedValue: _gender,
+      onSelected: (value) => setState(() => _gender = value),
+    );
+    final raceField = _ChoiceGroup(
+      label: 'Race',
+      entries: _races,
+      selectedValue: _race,
+      onSelected: (value) => setState(() => _race = value),
+    );
+
+    final leftColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        nameField,
+        gap,
+        birthField,
+        gap,
+        measurements,
+        gap,
+        quoteField,
+      ],
+    );
+    final rightColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        photoField,
+        gap,
+        districtField,
+        gap,
+        genderField,
+        gap,
+        raceField,
+      ],
+    );
+
+    final form = Form(
+      key: _formKey,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 720;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: leftColumn),
+                    const SizedBox(width: UdsSpacing.lg),
+                    Expanded(child: rightColumn),
+                  ],
+                )
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    photoField,
+                    gap,
+                    nameField,
+                    gap,
+                    birthField,
+                    gap,
+                    districtField,
+                    gap,
+                    genderField,
+                    gap,
+                    measurements,
+                    gap,
+                    raceField,
+                    gap,
+                    quoteField,
+                  ],
+                ),
+              if (widget.initialCard != null) ...[
+                const SizedBox(height: UdsSpacing.xs),
+                Text(
+                  'Program ID: ${widget.initialCard!.programId}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              const SizedBox(height: UdsSpacing.md),
+              if (!draft && widget.onCancel != null)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _saving ? null : widget.onCancel,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          textStyle: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: UdsSpacing.sm),
+                    Expanded(
+                      child: _PrimaryEditorButton(
+                        label: 'Confirm',
+                        loadingLabel: 'Saving...',
+                        loading: _saving,
+                        icon: Icons.check_rounded,
+                        onPressed: _submit,
+                      ),
+                    ),
+                  ],
+                )
+              else
+                _PrimaryEditorButton(
+                  label: 'Create name card',
+                  loadingLabel: 'Creating...',
+                  loading: _saving,
+                  icon: Icons.add_card_outlined,
+                  onPressed: _submit,
+                ),
+            ],
+          );
+        },
       ),
     );
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
+        constraints: const BoxConstraints(maxWidth: 960),
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(UdsSpacing.lg),
+          padding: const EdgeInsets.all(UdsSpacing.md),
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(UdsRadius.lg),
@@ -435,6 +507,49 @@ class _NameCardEditorState extends State<NameCardEditor> {
           ),
           child: form,
         ),
+      ),
+    );
+  }
+}
+
+class _PrimaryEditorButton extends StatelessWidget {
+  const _PrimaryEditorButton({
+    required this.label,
+    required this.loadingLabel,
+    required this.loading,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String label;
+  final String loadingLabel;
+  final bool loading;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: loading ? null : onPressed,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+          padding: const EdgeInsets.symmetric(horizontal: UdsSpacing.md),
+          textStyle: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.2,
+          ),
+        ),
+        icon: loading
+            ? const SizedBox(
+                width: 17,
+                height: 17,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Icon(icon, size: 19),
+        label: Text(loading ? loadingLabel : label),
       ),
     );
   }
@@ -465,8 +580,8 @@ class _PhotoField extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(UdsRadius.sm),
           child: Container(
-            width: 72,
-            height: 72,
+            width: 56,
+            height: 56,
             color: theme.colorScheme.surfaceContainerHighest,
             child: bytes != null
                 ? Image.memory(bytes!, fit: BoxFit.cover)
@@ -551,8 +666,10 @@ class _ChoiceGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: theme.textTheme.labelLarge),
-        const SizedBox(height: UdsSpacing.xs),
+        Text(label, style: theme.textTheme.labelMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+        )),
+        const SizedBox(height: 2),
         Wrap(
           spacing: UdsSpacing.xs,
           runSpacing: UdsSpacing.xs,
@@ -604,6 +721,8 @@ class _NumberWithUnit extends StatelessWidget {
         labelText: label,
         hintText: 'Enter value',
         suffixText: unit,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),
     );
   }

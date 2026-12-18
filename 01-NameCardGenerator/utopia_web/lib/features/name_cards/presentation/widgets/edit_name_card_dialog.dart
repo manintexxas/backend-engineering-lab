@@ -24,6 +24,7 @@ class EditNameCardDialog extends StatelessWidget {
       child: NameCardEditor(
         repository: repository,
         initialCard: card,
+        onCancel: () => Navigator.of(context).pop(),
         onSaved: (updated) => Navigator.of(context).pop(updated),
       ),
     );

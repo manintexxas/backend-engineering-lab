@@ -100,7 +100,7 @@ class _OverviewPageState extends State<OverviewPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Archive member'),
+            child: const Text('Confirm'),
           ),
         ],
       ),
