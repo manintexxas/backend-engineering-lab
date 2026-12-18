@@ -9,7 +9,14 @@ class NameCardRepository {
 
   Future<List<NameCard>> list() async {
     final response = await _apiClient.getList('/name-cards');
+    return response
+        .whereType<Map<String, dynamic>>()
+        .map(NameCard.fromJson)
+        .toList(growable: false);
+  }
 
+  Future<List<NameCard>> listArchive() async {
+    final response = await _apiClient.getList('/name-cards/archive');
     return response
         .whereType<Map<String, dynamic>>()
         .map(NameCard.fromJson)
@@ -49,10 +56,29 @@ class NameCardRepository {
     return NameCard.fromJson(response);
   }
 
+  Future<NameCard> archive(String programId) async {
+    final response = await _apiClient.post(
+      '/name-cards/${Uri.encodeComponent(programId)}/archive',
+    );
+    return NameCard.fromJson(response);
+  }
+
   Future<NameCard> recover(String programId) async {
     final response = await _apiClient.post(
       '/name-cards/${Uri.encodeComponent(programId)}/recover',
     );
     return NameCard.fromJson(response);
+  }
+
+  String? photoUrl(NameCard card) {
+    final path = card.photoPath.trim();
+    if (path.isEmpty) return null;
+
+    final filename = path.replaceAll(r'\', '/').split('/').last;
+    if (filename.isEmpty || filename == '.' || filename == '..') return null;
+
+    return _apiClient.config
+        .resolve('/storage/photos/${Uri.encodeComponent(filename)}')
+        .toString();
   }
 }

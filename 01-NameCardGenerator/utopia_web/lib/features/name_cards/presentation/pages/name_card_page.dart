@@ -3,6 +3,7 @@ import 'package:universal_design_system/uds.dart';
 
 import '../../data/models/name_card.dart';
 import '../../data/repositories/name_card_repository.dart';
+import '../widgets/edit_name_card_dialog.dart';
 import '../widgets/name_card_list_tile.dart';
 import '../widgets/name_card_preview.dart';
 import '../widgets/workspace_section.dart';
@@ -39,6 +40,17 @@ class _NameCardPageState extends State<NameCardPage> {
   }
 
   @override
+  void didUpdateWidget(covariant NameCardPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialProgramId != widget.initialProgramId) {
+      _selectedProgramId = widget.initialProgramId;
+      _detailFuture = _selectedProgramId == null
+          ? null
+          : widget.repository.getByProgramId(_selectedProgramId!);
+    }
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
@@ -59,6 +71,36 @@ class _NameCardPageState extends State<NameCardPage> {
             widget.repository.getByProgramId(_selectedProgramId!);
       }
     });
+  }
+
+  Future<void> _edit(NameCard card) async {
+    final updated = await showDialog<NameCard>(
+      context: context,
+      builder: (_) => EditNameCardDialog(
+        card: card,
+        repository: widget.repository,
+      ),
+    );
+    if (updated != null && mounted) _reload();
+  }
+
+  Future<void> _mutate(
+    Future<NameCard> Function() action,
+    String message,
+  ) async {
+    try {
+      await action();
+      if (!mounted) return;
+      _reload();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Action failed: $error')),
+      );
+    }
   }
 
   @override
@@ -92,18 +134,24 @@ class _NameCardPageState extends State<NameCardPage> {
           );
         }
 
-        final allCards = snapshot.data ?? const <NameCard>[];
+        final cards = snapshot.data ?? const <NameCard>[];
         final query = _searchController.text.trim().toLowerCase();
-        final filtered = allCards.where((card) {
+        final filtered = cards.where((card) {
           return query.isEmpty ||
               card.name.toLowerCase().contains(query) ||
               card.programId.toLowerCase().contains(query);
         }).toList(growable: false);
 
+        final suggestions = cards
+            .map((card) => card.name)
+            .where((name) => query.isEmpty || name.toLowerCase().contains(query))
+            .toSet()
+            .take(5)
+            .toList(growable: false);
+
         return LayoutBuilder(
           builder: (context, constraints) {
             final compact = constraints.maxWidth < 880;
-
             final listPanel = WorkspaceSection(
               title: 'Find a name card',
               subtitle: '${filtered.length} matching records',
@@ -116,7 +164,12 @@ class _NameCardPageState extends State<NameCardPage> {
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.all(UdsSpacing.md),
+                    padding: const EdgeInsets.fromLTRB(
+                      UdsSpacing.md,
+                      UdsSpacing.md,
+                      UdsSpacing.md,
+                      UdsSpacing.sm,
+                    ),
                     child: TextField(
                       controller: _searchController,
                       decoration: InputDecoration(
@@ -132,6 +185,30 @@ class _NameCardPageState extends State<NameCardPage> {
                       ),
                     ),
                   ),
+                  if (suggestions.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        UdsSpacing.md,
+                        0,
+                        UdsSpacing.md,
+                        UdsSpacing.md,
+                      ),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Wrap(
+                          spacing: UdsSpacing.xs,
+                          runSpacing: UdsSpacing.xs,
+                          children: suggestions
+                              .map(
+                                (name) => ActionChip(
+                                  label: Text(name),
+                                  onPressed: () => _searchController.text = name,
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ),
+                    ),
                   Divider(height: 1, color: Theme.of(context).dividerColor),
                   if (filtered.isEmpty)
                     const SizedBox(
@@ -154,6 +231,7 @@ class _NameCardPageState extends State<NameCardPage> {
                           final card = filtered[index];
                           return NameCardListTile(
                             card: card,
+                            photoUrl: widget.repository.photoUrl(card),
                             selected: card.programId == _selectedProgramId,
                             onTap: () => _select(card),
                           );
@@ -168,7 +246,8 @@ class _NameCardPageState extends State<NameCardPage> {
               repository: widget.repository,
               programId: _selectedProgramId,
               future: _detailFuture,
-              onMutated: _reload,
+              onEdit: _edit,
+              onMutate: _mutate,
             );
 
             return SingleChildScrollView(
@@ -203,24 +282,27 @@ class _NameCardDetail extends StatelessWidget {
     required this.repository,
     required this.programId,
     required this.future,
-    required this.onMutated,
+    required this.onEdit,
+    required this.onMutate,
   });
 
   final NameCardRepository repository;
   final String? programId;
   final Future<NameCard>? future;
-  final VoidCallback onMutated;
+  final ValueChanged<NameCard> onEdit;
+  final Future<void> Function(Future<NameCard> Function(), String) onMutate;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     if (programId == null || future == null) {
-      return const WorkspaceSection(
-        title: 'Card preview',
-        child: SizedBox(
-          height: 320,
-          child: Center(
-            child: Text('Select a member to preview their name card.'),
-          ),
+      return Container(
+        height: 420,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(UdsRadius.md),
+          border: Border.all(color: theme.dividerColor),
         ),
       );
     }
@@ -229,26 +311,27 @@ class _NameCardDetail extends StatelessWidget {
       future: future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const WorkspaceSection(
-            title: 'Card preview',
-            child: SizedBox(
-              height: 320,
-              child: Center(child: CircularProgressIndicator()),
+          return Container(
+            height: 420,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(UdsRadius.md),
+              border: Border.all(color: theme.dividerColor),
             ),
+            child: const Center(child: CircularProgressIndicator()),
           );
         }
 
         if (snapshot.hasError || !snapshot.hasData) {
-          return WorkspaceSection(
-            title: 'Card preview',
-            child: SizedBox(
-              height: 260,
-              child: Center(
-                child: Text(
-                  snapshot.error?.toString() ?? 'Name card not found.',
-                ),
-              ),
+          return Container(
+            height: 240,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(UdsRadius.md),
+              border: Border.all(color: theme.dividerColor),
             ),
+            child: const Text('Name card is no longer available.'),
           );
         }
 
@@ -259,82 +342,66 @@ class _NameCardDetail extends StatelessWidget {
             : '${birth.day.toString().padLeft(2, '0')}/'
                 '${birth.month.toString().padLeft(2, '0')}/'
                 '${birth.year}';
+        final state = card.stateAt();
 
-        return WorkspaceSection(
-          title: card.name,
-          subtitle: card.programId,
-          trailing: _StateLabel(state: card.stateAt()),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: NameCardPreview(
-                    name: card.name,
-                    programId: card.programId,
-                    dateOfBirth: birthLabel,
-                    age: card.age,
-                    gender: card.gender,
-                    race: card.race,
-                    address: card.address,
-                    quote: card.quote,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            NameCardPreview(
+              name: card.name,
+              programId: card.programId,
+              dateOfBirth: birthLabel,
+              age: card.age,
+              gender: card.gender,
+              race: card.race,
+              address: card.address,
+              quote: card.quote,
+              heightCm: card.heightCm,
+              weightKg: card.weightKg,
+              photoUrl: repository.photoUrl(card),
+            ),
+            const SizedBox(height: UdsSpacing.md),
+            Wrap(
+              spacing: UdsSpacing.sm,
+              runSpacing: UdsSpacing.sm,
+              children: [
+                _StateLabel(state: state),
+                if (card.canChange)
+                  OutlinedButton.icon(
+                    onPressed: () => onEdit(card),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Change'),
                   ),
-                ),
-              ),
-              const SizedBox(height: UdsSpacing.lg),
-              Wrap(
-                spacing: UdsSpacing.sm,
-                runSpacing: UdsSpacing.sm,
-                children: [
-                  _InfoChip(
-                    icon: Icons.height,
-                    label: card.heightCm == null
-                        ? 'Height not set'
-                        : '${card.heightCm} cm',
+                if (card.canRenewAt())
+                  FilledButton.icon(
+                    onPressed: () => onMutate(
+                      () => repository.renew(card.programId),
+                      'Name card renewed for another 7 days.',
+                    ),
+                    icon: const Icon(Icons.autorenew_rounded),
+                    label: const Text('Renew'),
                   ),
-                  _InfoChip(
-                    icon: Icons.monitor_weight_outlined,
-                    label: card.weightKg == null
-                        ? 'Weight not set'
-                        : '${card.weightKg} kg',
+                if (card.canRecoverAt())
+                  FilledButton.icon(
+                    onPressed: () => onMutate(
+                      () => repository.recover(card.programId),
+                      'Name card recovered.',
+                    ),
+                    icon: const Icon(Icons.settings_backup_restore),
+                    label: const Text('Recover'),
                   ),
-                  _InfoChip(
-                    icon: Icons.location_on_outlined,
-                    label: card.address ?? 'Address not set',
+                if (card.canArchive)
+                  OutlinedButton.icon(
+                    onPressed: () => onMutate(
+                      () => repository.archive(card.programId),
+                      'Name card moved to archive.',
+                    ),
+                    icon: const Icon(Icons.archive_outlined),
+                    label: const Text('Archive'),
                   ),
-                ],
-              ),
-              const SizedBox(height: UdsSpacing.lg),
-              if (card.canRenewAt())
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    onPressed: () async {
-                      try {
-                        await repository.renew(card.programId);
-                        onMutated();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Name card renewed successfully.'),
-                            ),
-                          );
-                        }
-                      } catch (error) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(error.toString())),
-                          );
-                        }
-                      }
-                    },
-                    icon: const Icon(Icons.autorenew),
-                    label: const Text('Renew card'),
-                  ),
-                ),
-            ],
-          ),
+              ],
+            ),
+          ],
         );
       },
     );
@@ -353,7 +420,8 @@ class _StateLabel extends StatelessWidget {
       NameCardState.newCard => theme.colorScheme.primary,
       NameCardState.renewed => const Color(0xFF3C8A68),
       NameCardState.expired => const Color(0xFFB77935),
-      NameCardState.recovery => theme.colorScheme.error,
+      NameCardState.recovery => const Color(0xFFB77935),
+      NameCardState.deleted => theme.colorScheme.error,
     };
 
     return Container(
@@ -371,36 +439,6 @@ class _StateLabel extends StatelessWidget {
           color: color,
           fontWeight: FontWeight.w700,
         ),
-      ),
-    );
-  }
-}
-
-class _InfoChip extends StatelessWidget {
-  const _InfoChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: UdsSpacing.sm,
-        vertical: UdsSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(UdsRadius.sm),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: UdsSpacing.xs),
-          Text(label, style: theme.textTheme.bodySmall),
-        ],
       ),
     );
   }

@@ -7,6 +7,8 @@ import (
 	"unicode/utf8"
 )
 
+const lifecycleWindow = 7 * 24 * time.Hour
+
 type NameCard struct {
 	UUID      string
 	ProgramID ProgramID
@@ -57,6 +59,9 @@ func newNameCard(
 	if birth == nil || birth.IsZero() {
 		return nil, ErrDateOfBirthRequired
 	}
+	if birth.After(time.Now()) {
+		return nil, ErrDateOfBirthInvalid
+	}
 
 	return &NameCard{
 		Name:        name,
@@ -72,15 +77,15 @@ func newNameCard(
 }
 
 func (n *NameCard) TAge() (int, error) {
-	now := time.Now()
-
-	if n.DateOfBirth.After(now) {
+	if n.DateOfBirth == nil || n.DateOfBirth.After(time.Now()) {
 		return 0, ErrDateOfBirthInvalid
 	}
 
+	now := time.Now()
 	age := now.Year() - n.DateOfBirth.Year()
 
-	if now.Month() < n.DateOfBirth.Month() || (now.Month() == n.DateOfBirth.Month() && now.Day() < n.DateOfBirth.Day()) {
+	if now.Month() < n.DateOfBirth.Month() ||
+		(now.Month() == n.DateOfBirth.Month() && now.Day() < n.DateOfBirth.Day()) {
 		age--
 	}
 
@@ -88,13 +93,25 @@ func (n *NameCard) TAge() (int, error) {
 }
 
 func (n *NameCard) StateAt() State {
-	now := time.Now()
+	return n.StateAtTime(time.Now())
+}
+
+// StateAtTime makes lifecycle boundaries deterministic and independently testable.
+func (n *NameCard) StateAtTime(now time.Time) State {
+	expiryDeadline := n.ExpiresAt.Add(lifecycleWindow)
 
 	if n.DeletedAt != nil {
+		if !now.Before(n.DeletedAt.Add(lifecycleWindow)) ||
+			!now.Before(expiryDeadline) {
+			return StateDeleted
+		}
 		return StateRecovery
 	}
 
 	if !now.Before(n.ExpiresAt) {
+		if !now.Before(expiryDeadline) {
+			return StateDeleted
+		}
 		return StateExpired
 	}
 
@@ -103,4 +120,16 @@ func (n *NameCard) StateAt() State {
 	}
 
 	return StateNewCard
+}
+
+func (n *NameCard) CanRecoverAt(now time.Time) bool {
+	return n.DeletedAt != nil &&
+		now.Before(n.DeletedAt.Add(lifecycleWindow)) &&
+		now.Before(n.ExpiresAt.Add(lifecycleWindow))
+}
+
+func (n *NameCard) CanRenewAt(now time.Time) bool {
+	return n.DeletedAt == nil &&
+		!now.Before(n.ExpiresAt) &&
+		now.Before(n.ExpiresAt.Add(lifecycleWindow))
 }

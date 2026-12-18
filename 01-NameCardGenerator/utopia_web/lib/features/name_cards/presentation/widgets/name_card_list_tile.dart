@@ -10,12 +10,14 @@ class NameCardListTile extends StatelessWidget {
     required this.onTap,
     this.selected = false,
     this.trailing,
+    this.photoUrl,
   });
 
   final NameCard card;
   final VoidCallback onTap;
   final bool selected;
   final Widget? trailing;
+  final String? photoUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +27,8 @@ class NameCardListTile extends StatelessWidget {
       NameCardState.newCard => theme.colorScheme.primary,
       NameCardState.renewed => const Color(0xFF3C8A68),
       NameCardState.expired => const Color(0xFFB77935),
-      NameCardState.recovery => theme.colorScheme.error,
+      NameCardState.recovery => const Color(0xFFB77935),
+      NameCardState.deleted => theme.colorScheme.error,
     };
 
     return Material(
@@ -41,17 +44,25 @@ class NameCardListTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor:
-                    theme.colorScheme.primary.withValues(alpha: 0.10),
-                child: Text(
-                  card.name.trim().isEmpty
-                      ? '?'
-                      : card.name.trim().substring(0, 1).toUpperCase(),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                  ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(UdsRadius.sm),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  child: photoUrl == null
+                      ? Icon(
+                          Icons.person_outline_rounded,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        )
+                      : Image.network(
+                          photoUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Icon(
+                            Icons.broken_image_outlined,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                 ),
               ),
               const SizedBox(width: UdsSpacing.md),
@@ -97,7 +108,10 @@ class NameCardListTile extends StatelessWidget {
               ),
               if (trailing != null) ...[
                 const SizedBox(width: UdsSpacing.sm),
-                trailing!,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: trailing!,
+                ),
               ],
             ],
           ),

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"strconv"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -13,14 +13,14 @@ import (
 )
 
 type NameCardHandler struct {
-	service *service.NameCardService
+	service  *service.NameCardService
+	photoDir string
 }
 
-func NewNameCardHandler(
-	svc *service.NameCardService,
-) *NameCardHandler {
+func NewNameCardHandler(svc *service.NameCardService) *NameCardHandler {
 	return &NameCardHandler{
-		service: svc,
+		service:  svc,
+		photoDir: filepath.Join("storage", "photos"),
 	}
 }
 
@@ -40,41 +40,24 @@ type errorResponse struct {
 	Error string `json:"error"`
 }
 
-func writeJSON(
-	w http.ResponseWriter,
-	status int,
-	data any,
-) {
+func writeJSON(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-
 	_ = json.NewEncoder(w).Encode(data)
 }
 
-func writeError(
-	w http.ResponseWriter,
-	status int,
-	message string,
-) {
-	writeJSON(w, status, errorResponse{
-		Error: message,
-	})
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, errorResponse{Error: message})
 }
 
-func decodeJSON(
-	w http.ResponseWriter,
-	r *http.Request,
-	dst any,
-) error {
+func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 
 	if err := decoder.Decode(dst); err != nil {
 		return err
 	}
-
 	var extra any
 	if err := decoder.Decode(&extra); err != io.EOF {
 		if err == nil {
@@ -82,7 +65,6 @@ func decodeJSON(
 		}
 		return err
 	}
-
 	return nil
 }
 
@@ -111,13 +93,8 @@ func (req *nameCardRequest) toNameCard() (*service.NameCard, error) {
 	}, nil
 }
 
-// Create handles POST /name-cards.
-func (h *NameCardHandler) Create(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
+func (h *NameCardHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req nameCardRequest
-
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
@@ -131,52 +108,50 @@ func (h *NameCardHandler) Create(
 
 	created, err := h.service.Create(r.Context(), card)
 	if err != nil {
+		if errors.Is(err, service.ErrNameLength) ||
+			errors.Is(err, service.ErrDateOfBirthRequired) ||
+			errors.Is(err, service.ErrDateOfBirthInvalid) {
+			writeError(w, http.StatusBadRequest, "invalid name card details")
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "failed to create name card")
 		return
 	}
-
 	writeJSON(w, http.StatusCreated, created)
 }
 
-// GetByProgramID handles GET /name-cards/{program_id}.
-func (h *NameCardHandler) GetByProgramID(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
+func (h *NameCardHandler) GetByProgramID(w http.ResponseWriter, r *http.Request) {
 	id := service.ProgramID(r.PathValue("program_id"))
-
 	card, err := h.service.GetByProgramID(r.Context(), id)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "name card not found")
 		return
 	}
-
 	writeJSON(w, http.StatusOK, card)
 }
 
-// List handles GET /name-cards.
-func (h *NameCardHandler) List(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
+func (h *NameCardHandler) List(w http.ResponseWriter, r *http.Request) {
 	cards, err := h.service.List(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list name cards")
 		return
 	}
-
 	writeJSON(w, http.StatusOK, cards)
 }
 
-// Update handles PUT /name-cards/{program_id}.
-func (h *NameCardHandler) Update(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
+func (h *NameCardHandler) ListArchive(w http.ResponseWriter, r *http.Request) {
+	cards, err := h.service.ListArchive(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to list archived name cards")
+		return
+	}
+	writeJSON(w, http.StatusOK, cards)
+}
+
+func (h *NameCardHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id := service.ProgramID(r.PathValue("program_id"))
 
 	var req nameCardRequest
-
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
@@ -187,51 +162,71 @@ func (h *NameCardHandler) Update(
 		writeError(w, http.StatusBadRequest, "invalid date_of_birth; use YYYY-MM-DD")
 		return
 	}
-
 	card.ProgramID = id
 
 	updated, err := h.service.Update(r.Context(), card)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to update name card")
+		if errors.Is(err, service.ErrNameLength) ||
+			errors.Is(err, service.ErrDateOfBirthRequired) ||
+			errors.Is(err, service.ErrDateOfBirthInvalid) {
+			writeError(w, http.StatusBadRequest, "invalid name card details")
+			return
+		}
+		writeError(w, http.StatusConflict, "name card cannot be changed in its current state")
 		return
 	}
-
 	writeJSON(w, http.StatusOK, updated)
 }
 
-// Renew handles POST /name-cards/{program_id}/renew.
-func (h *NameCardHandler) Renew(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
+func (h *NameCardHandler) Renew(w http.ResponseWriter, r *http.Request) {
 	id := service.ProgramID(r.PathValue("program_id"))
-
 	card, err := h.service.Renew(r.Context(), id)
 	if err != nil {
-		writeError(w, http.StatusConflict, "name card cannot be renewed")
+		writeError(w, http.StatusConflict, "name card is outside its renewal period")
 		return
 	}
-
 	writeJSON(w, http.StatusOK, card)
 }
 
-// Recover handles POST /name-cards/{program_id}/recover.
-func (h *NameCardHandler) Recover(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
+func (h *NameCardHandler) Archive(w http.ResponseWriter, r *http.Request) {
 	id := service.ProgramID(r.PathValue("program_id"))
+	card, err := h.service.Archive(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusConflict, "name card cannot be archived in its current state")
+		return
+	}
+	writeJSON(w, http.StatusOK, card)
+}
 
+func (h *NameCardHandler) Recover(w http.ResponseWriter, r *http.Request) {
+	id := service.ProgramID(r.PathValue("program_id"))
 	card, err := h.service.Recover(r.Context(), id)
 	if err != nil {
-		writeError(w, http.StatusConflict, "name card cannot be recovered")
+		writeError(w, http.StatusConflict, "name card is outside its recovery period")
 		return
 	}
-
 	writeJSON(w, http.StatusOK, card)
 }
 
-// ParseIntParam is available for future numeric query parameters.
-func ParseIntParam(value string) (int, error) {
-	return strconv.Atoi(value)
+// ServePhoto serves only a filename from the local, git-ignored storage directory.
+func (h *NameCardHandler) ServePhoto(w http.ResponseWriter, r *http.Request) {
+	filename := r.PathValue("filename")
+	if filename == "" ||
+		filename == "." ||
+		filename == ".." ||
+		filepath.Base(filename) != filename {
+		http.NotFound(w, r)
+		return
+	}
+
+	ext := strings.ToLower(filepath.Ext(filename))
+	switch ext {
+	case ".webp", ".png", ".jpg", ".jpeg":
+		// Supported image formats.
+	default:
+		http.NotFound(w, r)
+		return
+	}
+
+	http.ServeFile(w, r, filepath.Join(h.photoDir, filename))
 }

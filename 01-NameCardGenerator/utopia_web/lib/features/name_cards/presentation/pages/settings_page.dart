@@ -41,20 +41,29 @@ class SettingsPage extends StatelessWidget {
           WorkspaceSection(
             title: 'Appearance',
             subtitle: 'Choose the theme used by your workspace.',
-            child: SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Dark mode'),
-              subtitle: Text(
-                isDarkMode
-                    ? 'Dark surfaces and softened teal accents are active.'
-                    : 'Light surfaces and petrol teal accents are active.',
-              ),
-              value: isDarkMode,
-              onChanged: (_) => onToggleTheme(),
-              secondary: Icon(
-                isDarkMode
-                    ? Icons.dark_mode_outlined
-                    : Icons.light_mode_outlined,
+            padding: EdgeInsets.zero,
+            child: Material(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(UdsRadius.md),
+              clipBehavior: Clip.antiAlias,
+              child: SwitchListTile.adaptive(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: UdsSpacing.md,
+                  vertical: UdsSpacing.xs,
+                ),
+                title: const Text('Dark mode'),
+                subtitle: Text(
+                  isDarkMode
+                      ? 'Dark surfaces and softened teal accents are active.'
+                      : 'Light surfaces and petrol teal accents are active.',
+                ),
+                value: isDarkMode,
+                onChanged: (_) => onToggleTheme(),
+                secondary: Icon(
+                  isDarkMode
+                      ? Icons.dark_mode_outlined
+                      : Icons.light_mode_outlined,
+                ),
               ),
             ),
           ),

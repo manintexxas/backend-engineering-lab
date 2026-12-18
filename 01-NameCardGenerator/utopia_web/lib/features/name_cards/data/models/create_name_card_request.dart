@@ -8,6 +8,7 @@ class CreateNameCardRequest {
     required this.weightKg,
     required this.race,
     required this.quote,
+    this.photoPath = '',
   });
 
   final String name;
@@ -18,6 +19,7 @@ class CreateNameCardRequest {
   final double? weightKg;
   final String race;
   final String quote;
+  final String photoPath;
 
   Map<String, dynamic> toJson() {
     final year = dateOfBirth.year.toString().padLeft(4, '0');
@@ -33,9 +35,7 @@ class CreateNameCardRequest {
       'weight_kg': weightKg,
       'race': race,
       'quote': quote.trim(),
-      // The API currently has no photo-upload endpoint.
-      // An empty value lets the backend assign its default photo path.
-      'photo_path': '',
+      'photo_path': photoPath,
     };
   }
 }

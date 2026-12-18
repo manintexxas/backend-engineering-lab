@@ -7,9 +7,6 @@ import (
 	"strings"
 )
 
-// DevelopmentCORS allows Flutter Web development servers running on localhost.
-// It is intentionally limited to HTTP localhost origins and must not be used
-// as the production CORS policy.
 func DevelopmentCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := strings.TrimSpace(r.Header.Get("Origin"))

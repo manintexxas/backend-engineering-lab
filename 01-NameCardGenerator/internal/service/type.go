@@ -1,4 +1,3 @@
-
 package service
 
 // State represents the derived lifecycle state of a name card.
@@ -10,18 +9,19 @@ const (
 	StateRenewed State = "RENEWED"
 	StateExpired State = "EXPIRED"
 	StateRecovery State = "RECOVERY"
+	StateDeleted State = "DELETED"
 )
 
 // Race represents the race category of a name card.
 type Race string
 
 const (
-	RaceHuman    Race = "HUMAN"
-	RaceDwarf    Race = "DWARF"
-	RaceOrc      Race = "ORC"
-	RaceDragon   Race = "DRAGON"
-	RaceWitch    Race = "WITCH"
-	RaceNotSay   Race = "PREFER NOT TO SAY"
+	RaceHuman  Race = "HUMAN"
+	RaceDwarf  Race = "DWARF"
+	RaceOrc    Race = "ORC"
+	RaceDragon Race = "DRAGON"
+	RaceWitch  Race = "WITCH"
+	RaceNotSay Race = "PREFER NOT TO SAY"
 )
 
 // Address represents the address category of a name card.
@@ -52,4 +52,3 @@ type (
 
 // ProgramID represents the public identifier of a name card.
 type ProgramID string
-

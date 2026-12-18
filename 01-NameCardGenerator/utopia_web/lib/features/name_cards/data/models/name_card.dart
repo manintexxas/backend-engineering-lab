@@ -3,6 +3,7 @@ enum NameCardState {
   renewed,
   expired,
   recovery,
+  deleted,
 }
 
 extension NameCardStateLabel on NameCardState {
@@ -11,6 +12,7 @@ extension NameCardStateLabel on NameCardState {
         NameCardState.renewed => 'RENEWED',
         NameCardState.expired => 'EXPIRED',
         NameCardState.recovery => 'RECOVERY',
+        NameCardState.deleted => 'DELETED',
       };
 }
 
@@ -146,12 +148,22 @@ class NameCard {
 
   NameCardState stateAt([DateTime? referenceTime]) {
     final now = referenceTime ?? DateTime.now();
-
-    if (deletedAt != null) return NameCardState.recovery;
-
     final expiry = expiresAt;
+
+    if (deletedAt != null) {
+      final recoveryDeadline = deletedAt!.add(const Duration(days: 7));
+      final expiryDeadline = expiry?.add(const Duration(days: 7));
+      if (!now.isBefore(recoveryDeadline) ||
+          (expiryDeadline != null && !now.isBefore(expiryDeadline))) {
+        return NameCardState.deleted;
+      }
+      return NameCardState.recovery;
+    }
+
     if (expiry != null && !now.isBefore(expiry)) {
-      return NameCardState.expired;
+      return now.isBefore(expiry.add(const Duration(days: 7)))
+          ? NameCardState.expired
+          : NameCardState.deleted;
     }
 
     if (renewalCount > 0) return NameCardState.renewed;
@@ -161,10 +173,28 @@ class NameCard {
   bool canRenewAt([DateTime? referenceTime]) {
     final now = referenceTime ?? DateTime.now();
     final expiry = expiresAt;
-
     if (deletedAt != null || expiry == null) return false;
 
-    final renewalDeadline = expiry.add(const Duration(days: 7));
-    return !now.isBefore(expiry) && now.isBefore(renewalDeadline);
+    return !now.isBefore(expiry) &&
+        now.isBefore(expiry.add(const Duration(days: 7)));
   }
+
+  bool canRecoverAt([DateTime? referenceTime]) {
+    final now = referenceTime ?? DateTime.now();
+    final archived = deletedAt;
+    if (archived == null) return false;
+
+    return now.isBefore(archived.add(const Duration(days: 7))) &&
+        (expiresAt == null ||
+            now.isBefore(expiresAt!.add(const Duration(days: 7))));
+  }
+
+  bool get canChange {
+    final state = stateAt();
+    return state == NameCardState.newCard ||
+        state == NameCardState.renewed ||
+        state == NameCardState.expired;
+  }
+
+  bool get canArchive => canChange;
 }

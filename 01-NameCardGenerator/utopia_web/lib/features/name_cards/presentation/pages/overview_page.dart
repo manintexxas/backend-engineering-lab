@@ -3,6 +3,7 @@ import 'package:universal_design_system/uds.dart';
 
 import '../../data/models/name_card.dart';
 import '../../data/repositories/name_card_repository.dart';
+import '../widgets/edit_name_card_dialog.dart';
 import '../widgets/name_card_list_tile.dart';
 import '../widgets/workspace_section.dart';
 
@@ -22,80 +23,154 @@ class OverviewPage extends StatefulWidget {
   State<OverviewPage> createState() => _OverviewPageState();
 }
 
+class _OverviewData {
+  const _OverviewData({required this.active, required this.archive});
+
+  final List<NameCard> active;
+  final List<NameCard> archive;
+}
+
 class _OverviewPageState extends State<OverviewPage> {
-  late Future<List<NameCard>> _cardsFuture;
+  late Future<_OverviewData> _overviewFuture;
 
   @override
   void initState() {
     super.initState();
-    _cardsFuture = widget.repository.list();
+    _overviewFuture = _load();
+  }
+
+  Future<_OverviewData> _load() async {
+    final results = await Future.wait([
+      widget.repository.list(),
+      widget.repository.listArchive(),
+    ]);
+    return _OverviewData(active: results[0], archive: results[1]);
   }
 
   void _reload() {
-    setState(() {
-      _cardsFuture = widget.repository.list();
-    });
+    setState(() => _overviewFuture = _load());
+  }
+
+  Future<void> _editCard(NameCard card) async {
+    final updated = await showDialog<NameCard>(
+      context: context,
+      builder: (_) => EditNameCardDialog(
+        card: card,
+        repository: widget.repository,
+      ),
+    );
+
+    if (updated != null && mounted) {
+      _reload();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Name card updated.')),
+      );
+    }
+  }
+
+  Future<void> _runAction(
+    Future<NameCard> Function() action, {
+    required String successMessage,
+  }) async {
+    try {
+      await action();
+      if (!mounted) return;
+      _reload();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(successMessage)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Action failed: $error')),
+      );
+    }
+  }
+
+  Future<void> _archiveCard(NameCard card) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Move to archive?'),
+        content: Text(
+          '${card.name} will be recoverable for 7 days after archiving.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Archive'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    await _runAction(
+      () => widget.repository.archive(card.programId),
+      successMessage: 'Name card moved to archive.',
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<NameCard>>(
-      future: _cardsFuture,
+    return FutureBuilder<_OverviewData>(
+      future: _overviewFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
 
         if (snapshot.hasError) {
-          return _OverviewError(
-            error: snapshot.error!,
-            onRetry: _reload,
-          );
+          return _OverviewError(error: snapshot.error!, onRetry: _reload);
         }
 
-        final cards = snapshot.data ?? const <NameCard>[];
-        final expired = cards
+        final data = snapshot.data!;
+        final active = data.active;
+        final archive = data.archive;
+        final expired = active
             .where((card) => card.stateAt() == NameCardState.expired)
-            .toList(growable: false);
-        final active = cards
-            .where((card) => card.stateAt() != NameCardState.expired)
-            .toList(growable: false);
-        final renewed = cards.where((card) => card.renewalCount > 0).length;
+            .length;
+        final renewed = active
+            .where((card) => card.renewalCount > 0)
+            .length;
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxWidth < 980;
-            final narrow = constraints.maxWidth < 600;
-
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(UdsSpacing.xl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _PageHeading(
-                    title: 'Good to see you.',
-                    subtitle:
-                        'Here is what is happening with your UTOPIA community.',
-                    action: FilledButton.icon(
-                      onPressed: widget.onCreate,
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Create name card'),
-                    ),
-                  ),
-                  const SizedBox(height: UdsSpacing.lg),
-                  GridView.count(
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(UdsSpacing.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _PageHeading(
+                title: 'Good to see you.',
+                subtitle:
+                    'Here is what is happening with your UTOPIA community.',
+                action: FilledButton.icon(
+                  onPressed: widget.onCreate,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Create name card'),
+                ),
+              ),
+              const SizedBox(height: UdsSpacing.lg),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final narrow = constraints.maxWidth < 600;
+                  return GridView.count(
                     crossAxisCount: narrow ? 1 : 3,
                     crossAxisSpacing: UdsSpacing.md,
                     mainAxisSpacing: UdsSpacing.md,
-                    childAspectRatio: narrow ? 4.2 : 1.9,
+                    childAspectRatio: narrow ? 5.0 : 1.9,
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     children: [
                       MetricCard(
-                        label: 'Total name cards',
-                        value: cards.length.toString(),
+                        label: 'Active name cards',
+                        value: active.length.toString(),
                         icon: Icons.badge_outlined,
-                        helper: 'Visible records',
+                        helper: 'Current member list',
                       ),
                       MetricCard(
                         label: 'Renewed',
@@ -104,60 +179,42 @@ class _OverviewPageState extends State<OverviewPage> {
                         helper: 'Renewal history',
                       ),
                       MetricCard(
-                        label: 'Needs attention',
-                        value: expired.length.toString(),
+                        label: 'Expired',
+                        value: expired.toString(),
                         icon: Icons.schedule_rounded,
-                        helper: 'Expired cards',
+                        helper: 'Renewal window is open',
                       ),
                     ],
-                  ),
-                  const SizedBox(height: UdsSpacing.lg),
-                  if (compact) ...[
-                    _MemberList(
-                      cards: active,
-                      onSelect: widget.onOpenCard,
-                      onRefresh: _reload,
-                      onCreate: widget.onCreate,
-                    ),
-                    const SizedBox(height: UdsSpacing.lg),
-                    _ExpiredList(
-                      cards: expired,
-                      onSelect: widget.onOpenCard,
-                    ),
-                  ] else
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: _MemberList(
-                            cards: active,
-                            onSelect: widget.onOpenCard,
-                            onRefresh: _reload,
-                            onCreate: widget.onCreate,
-                          ),
-                        ),
-                        const SizedBox(width: UdsSpacing.lg),
-                        Expanded(
-                          flex: 2,
-                          child: _ExpiredList(
-                            cards: expired,
-                            onSelect: widget.onOpenCard,
-                          ),
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: UdsSpacing.md),
-                  Text(
-                    'Archived / soft-deleted cards are not returned by the current list API.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                ],
+                  );
+                },
               ),
-            );
-          },
+              const SizedBox(height: UdsSpacing.lg),
+              _MemberList(
+                cards: active,
+                repository: widget.repository,
+                onSelect: widget.onOpenCard,
+                onChange: _editCard,
+                onRenew: (card) => _runAction(
+                  () => widget.repository.renew(card.programId),
+                  successMessage: 'Name card renewed for another 7 days.',
+                ),
+                onArchive: _archiveCard,
+                onRefresh: _reload,
+                onCreate: widget.onCreate,
+              ),
+              const SizedBox(height: UdsSpacing.lg),
+              _ArchiveList(
+                cards: archive,
+                repository: widget.repository,
+                onSelect: widget.onOpenCard,
+                onRecover: (card) => _runAction(
+                  () => widget.repository.recover(card.programId),
+                  successMessage: 'Name card recovered.',
+                ),
+                onRefresh: _reload,
+              ),
+            ],
+          ),
         );
       },
     );
@@ -177,13 +234,9 @@ class _PageHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return LayoutBuilder(
       builder: (context, constraints) {
-        final narrow = constraints.maxWidth < 560;
-
-        if (narrow) {
+        if (constraints.maxWidth < 560) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -195,7 +248,6 @@ class _PageHeading extends StatelessWidget {
         }
 
         return Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(child: _HeadingText(title: title, subtitle: subtitle)),
             action,
@@ -239,13 +291,21 @@ class _HeadingText extends StatelessWidget {
 class _MemberList extends StatelessWidget {
   const _MemberList({
     required this.cards,
+    required this.repository,
     required this.onSelect,
+    required this.onChange,
+    required this.onRenew,
+    required this.onArchive,
     required this.onRefresh,
     required this.onCreate,
   });
 
   final List<NameCard> cards;
+  final NameCardRepository repository;
   final ValueChanged<String> onSelect;
+  final ValueChanged<NameCard> onChange;
+  final ValueChanged<NameCard> onRenew;
+  final ValueChanged<NameCard> onArchive;
   final VoidCallback onRefresh;
   final VoidCallback onCreate;
 
@@ -253,7 +313,7 @@ class _MemberList extends StatelessWidget {
   Widget build(BuildContext context) {
     return WorkspaceSection(
       title: 'Member list',
-      subtitle: '${cards.length} visible name cards',
+      subtitle: '${cards.length} active and expired cards',
       trailing: IconButton(
         tooltip: 'Refresh list',
         onPressed: onRefresh,
@@ -278,72 +338,150 @@ class _MemberList extends StatelessWidget {
                 ],
               ),
             )
-          : ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 430),
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: cards.length,
-                separatorBuilder: (_, __) =>
-                    Divider(height: 1, color: Theme.of(context).dividerColor),
-                itemBuilder: (context, index) => NameCardListTile(
-                  card: cards[index],
-                  onTap: () => onSelect(cards[index].programId),
-                ),
-              ),
+          : ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: cards.length,
+              separatorBuilder: (_, __) =>
+                  Divider(height: 1, color: Theme.of(context).dividerColor),
+              itemBuilder: (context, index) {
+                final card = cards[index];
+                return NameCardListTile(
+                  card: card,
+                  photoUrl: repository.photoUrl(card),
+                  onTap: () => onSelect(card.programId),
+                  trailing: _MemberActions(
+                    card: card,
+                    onChange: () => onChange(card),
+                    onRenew: () => onRenew(card),
+                    onArchive: () => onArchive(card),
+                  ),
+                );
+              },
             ),
     );
   }
 }
 
-class _ExpiredList extends StatelessWidget {
-  const _ExpiredList({
+class _MemberActions extends StatelessWidget {
+  const _MemberActions({
+    required this.card,
+    required this.onChange,
+    required this.onRenew,
+    required this.onArchive,
+  });
+
+  final NameCard card;
+  final VoidCallback onChange;
+  final VoidCallback onRenew;
+  final VoidCallback onArchive;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      minimumSize: const Size(0, 32),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
+    );
+
+    return Wrap(
+      spacing: 2,
+      runSpacing: 0,
+      children: [
+        if (card.canChange)
+          TextButton.icon(
+            style: style,
+            onPressed: onChange,
+            icon: const Icon(Icons.edit_outlined, size: 16),
+            label: const Text('Change'),
+          ),
+        if (card.canRenewAt())
+          TextButton.icon(
+            style: style,
+            onPressed: onRenew,
+            icon: const Icon(Icons.autorenew_rounded, size: 16),
+            label: const Text('Renew'),
+          ),
+        if (card.canArchive)
+          TextButton.icon(
+            style: style,
+            onPressed: onArchive,
+            icon: const Icon(Icons.archive_outlined, size: 16),
+            label: const Text('Archive'),
+          ),
+      ],
+    );
+  }
+}
+
+class _ArchiveList extends StatelessWidget {
+  const _ArchiveList({
     required this.cards,
+    required this.repository,
     required this.onSelect,
+    required this.onRecover,
+    required this.onRefresh,
   });
 
   final List<NameCard> cards;
+  final NameCardRepository repository;
   final ValueChanged<String> onSelect;
+  final ValueChanged<NameCard> onRecover;
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
     return WorkspaceSection(
-      title: 'Expired cards',
-      subtitle: 'Cards requiring renewal',
+      title: 'Archive',
+      subtitle: '${cards.length} archived or deleted cards',
+      trailing: IconButton(
+        tooltip: 'Refresh archive',
+        onPressed: onRefresh,
+        icon: const Icon(Icons.refresh),
+      ),
       padding: EdgeInsets.zero,
       child: cards.isEmpty
           ? const SizedBox(
-              height: 170,
-              child: Center(
-                child: Text('No expired cards. You are all up to date.'),
-              ),
+              height: 150,
+              child: Center(child: Text('The archive is empty.')),
             )
-          : ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 430),
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: cards.length,
-                separatorBuilder: (_, __) =>
-                    Divider(height: 1, color: Theme.of(context).dividerColor),
-                itemBuilder: (context, index) {
-                  final card = cards[index];
-                  return ListTile(
-                    onTap: () => onSelect(card.programId),
-                    title: Text(card.name),
-                    subtitle: Text(card.programId),
-                    trailing: const Icon(Icons.chevron_right),
-                  );
-                },
-              ),
+          : ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: cards.length,
+              separatorBuilder: (_, __) =>
+                  Divider(height: 1, color: Theme.of(context).dividerColor),
+              itemBuilder: (context, index) {
+                final card = cards[index];
+                return NameCardListTile(
+                  card: card,
+                  photoUrl: repository.photoUrl(card),
+                  onTap: () => onSelect(card.programId),
+                  trailing: card.canRecoverAt()
+                      ? TextButton.icon(
+                          onPressed: () => onRecover(card),
+                          icon: const Icon(
+                            Icons.settings_backup_restore,
+                            size: 17,
+                          ),
+                          label: const Text('Recover'),
+                        )
+                      : const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: UdsSpacing.sm,
+                          ),
+                          child: Text('Unavailable'),
+                        ),
+                );
+              },
             ),
     );
   }
 }
 
 class _OverviewError extends StatelessWidget {
-  const _OverviewError({
-    required this.error,
-    required this.onRetry,
-  });
+  const _OverviewError({required this.error, required this.onRetry});
 
   final Object error;
   final VoidCallback onRetry;
@@ -363,10 +501,7 @@ class _OverviewError extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: UdsSpacing.sm),
-            Text(
-              error.toString(),
-              textAlign: TextAlign.center,
-            ),
+            Text(error.toString(), textAlign: TextAlign.center),
             const SizedBox(height: UdsSpacing.md),
             FilledButton.icon(
               onPressed: onRetry,

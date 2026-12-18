@@ -6,24 +6,15 @@ type NameCardService struct {
 	repo NameCardRepository
 }
 
-func NewNameCardService(
-	repo NameCardRepository,
-) (*NameCardService, error) {
+func NewNameCardService(repo NameCardRepository) (*NameCardService, error) {
 	if repo == nil {
 		return nil, ErrRepositoryNil
 	}
 
-	return &NameCardService{
-		repo: repo,
-	}, nil
+	return &NameCardService{repo: repo}, nil
 }
 
-// Create validates input, generates a Program ID,
-// and persists a new NameCard.
-func (s *NameCardService) Create(
-	ctx context.Context,
-	input *NameCard,
-) (*NameCard, error) {
+func (s *NameCardService) Create(ctx context.Context, input *NameCard) (*NameCard, error) {
 	if input == nil {
 		return nil, ErrNameCardNil
 	}
@@ -43,33 +34,23 @@ func (s *NameCardService) Create(
 		return nil, err
 	}
 
-	programID := newProgramID()
-
-	card.ProgramID = programID
-
+	card.ProgramID = newProgramID()
 	return s.repo.Create(ctx, card)
 }
 
-// GetByProgramID retrieves one NameCard.
-func (s *NameCardService) GetByProgramID(
-	ctx context.Context,
-	id ProgramID,
-) (*NameCard, error) {
+func (s *NameCardService) GetByProgramID(ctx context.Context, id ProgramID) (*NameCard, error) {
 	return s.repo.GetByProgramID(ctx, id)
 }
 
-// List retrieves all active NameCards.
-func (s *NameCardService) List(
-	ctx context.Context,
-) ([]NameCard, error) {
+func (s *NameCardService) List(ctx context.Context) ([]NameCard, error) {
 	return s.repo.List(ctx)
 }
 
-// Update validates and updates editable NameCard fields.
-func (s *NameCardService) Update(
-	ctx context.Context,
-	input *NameCard,
-) (*NameCard, error) {
+func (s *NameCardService) ListArchive(ctx context.Context) ([]NameCard, error) {
+	return s.repo.ListArchive(ctx)
+}
+
+func (s *NameCardService) Update(ctx context.Context, input *NameCard) (*NameCard, error) {
 	if input == nil {
 		return nil, ErrNameCardNil
 	}
@@ -90,22 +71,17 @@ func (s *NameCardService) Update(
 	}
 
 	card.ProgramID = input.ProgramID
-
 	return s.repo.Update(ctx, card)
 }
 
-// Renew extends an expired NameCard.
-func (s *NameCardService) Renew(
-	ctx context.Context,
-	id ProgramID,
-) (*NameCard, error) {
+func (s *NameCardService) Renew(ctx context.Context, id ProgramID) (*NameCard, error) {
 	return s.repo.Renew(ctx, id)
 }
 
-// Recover restores a soft-deleted NameCard.
-func (s *NameCardService) Recover(
-	ctx context.Context,
-	id ProgramID,
-) (*NameCard, error) {
+func (s *NameCardService) Archive(ctx context.Context, id ProgramID) (*NameCard, error) {
+	return s.repo.Archive(ctx, id)
+}
+
+func (s *NameCardService) Recover(ctx context.Context, id ProgramID) (*NameCard, error) {
 	return s.repo.Recover(ctx, id)
 }

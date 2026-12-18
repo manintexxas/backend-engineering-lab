@@ -7,12 +7,16 @@ func NewRouter(handler *NameCardHandler) *stdhttp.ServeMux {
 
 	mux.HandleFunc("POST /name-cards", handler.Create)
 	mux.HandleFunc("GET /name-cards", handler.List)
+	mux.HandleFunc("GET /name-cards/archive", handler.ListArchive)
 
 	mux.HandleFunc("GET /name-cards/{program_id}", handler.GetByProgramID)
 	mux.HandleFunc("PUT /name-cards/{program_id}", handler.Update)
 
 	mux.HandleFunc("POST /name-cards/{program_id}/renew", handler.Renew)
+	mux.HandleFunc("POST /name-cards/{program_id}/archive", handler.Archive)
 	mux.HandleFunc("POST /name-cards/{program_id}/recover", handler.Recover)
+
+	mux.HandleFunc("GET /storage/photos/{filename}", handler.ServePhoto)
 
 	return mux
 }

@@ -401,6 +401,8 @@ class _CreateNameCardPageState extends State<CreateNameCardPage> {
             race: _race,
             address: _address,
             quote: _quoteController.text,
+            heightCm: int.tryParse(_heightController.text.trim()),
+            weightKg: double.tryParse(_weightController.text.trim()),
             isDraft: true,
           ),
         );
