@@ -1,4 +1,5 @@
 import 'dart:html' as html;
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -8,8 +9,6 @@ import 'package:universal_design_system/uds.dart';
 import '../../data/models/create_name_card_request.dart';
 import '../../data/models/name_card.dart';
 import '../../data/repositories/name_card_repository.dart';
-import 'name_card_preview.dart';
-import 'workspace_section.dart';
 
 class NameCardEditor extends StatefulWidget {
   const NameCardEditor({
@@ -38,11 +37,10 @@ class _NameCardEditorState extends State<NameCardEditor> {
   String? _address;
   String _gender = 'PREFER NOT TO SAY';
   String _race = 'PREFER NOT TO SAY';
-  String _heightUnit = 'cm';
-  String _weightUnit = 'kg';
   Uint8List? _photoBytes;
   String? _photoName;
   String _photoPath = '';
+  bool _birthPickerOpen = false;
   bool _saving = false;
 
   static const _addresses = <(String, String)>[
@@ -112,54 +110,9 @@ class _NameCardEditorState extends State<NameCardEditor> {
     return result;
   }
 
-  int? get _heightCm {
-    final value = double.tryParse(_height.text.trim());
-    if (value == null) return null;
-    return (_heightUnit == 'in' ? value * 2.54 : value).round();
-  }
+  int? get _heightCm => int.tryParse(_height.text.trim());
 
-  double? get _weightKg {
-    final value = double.tryParse(_weight.text.trim());
-    if (value == null) return null;
-    return _weightUnit == 'lb' ? value * 0.45359237 : value;
-  }
-
-  void _changeHeightUnit(String next) {
-    final current = double.tryParse(_height.text.trim());
-    if (current != null && next != _heightUnit) {
-      final centimeters = _heightUnit == 'cm' ? current : current * 2.54;
-      final converted = next == 'cm' ? centimeters : centimeters / 2.54;
-      _height.text = converted.toStringAsFixed(1);
-    }
-    setState(() => _heightUnit = next);
-  }
-
-  void _changeWeightUnit(String next) {
-    final current = double.tryParse(_weight.text.trim());
-    if (current != null && next != _weightUnit) {
-      final kilograms = _weightUnit == 'kg'
-          ? current
-          : current * 0.45359237;
-      final converted = next == 'kg' ? kilograms : kilograms / 0.45359237;
-      _weight.text = converted.toStringAsFixed(1);
-    }
-    setState(() => _weightUnit = next);
-  }
-
-  String _label(String value) {
-    if (value == 'PREFER NOT TO SAY') return 'Prefer not to say';
-    return value.toLowerCase().split(RegExp(r'[\s,]+'))
-        .where((part) => part.isNotEmpty)
-        .map((part) => part[0].toUpperCase() + part.substring(1))
-        .join(' ');
-  }
-
-  String? get _addressLabel {
-    for (final entry in _addresses) {
-      if (entry.$1 == _address) return 'Utopia City, ' + entry.$2;
-    }
-    return null;
-  }
+  double? get _weightKg => double.tryParse(_weight.text.trim());
 
   void _refresh() {
     if (mounted) setState(() {});
@@ -225,35 +178,28 @@ class _NameCardEditorState extends State<NameCardEditor> {
 
   String? _validateHeight(String? value) {
     if (value == null || value.trim().isEmpty) return null;
-    final number = double.tryParse(value.trim());
-    if (number == null || number <= 0) return 'Enter a valid height.';
-    final cm = _heightUnit == 'in' ? number * 2.54 : number;
-    if (cm < 70 || cm > 300) return 'Height must be 70 to 300 cm.';
+    final number = int.tryParse(value.trim());
+    if (number == null || number < 70 || number > 300) {
+      return 'Height must be 70 to 300 cm.';
+    }
     return null;
   }
 
   String? _validateWeight(String? value) {
     if (value == null || value.trim().isEmpty) return null;
     final number = double.tryParse(value.trim());
-    if (number == null || number <= 0) return 'Enter a valid weight.';
-    final kg = _weightUnit == 'lb' ? number * 0.45359237 : number;
-    if (kg < 30 || kg > 500) return 'Weight must be 30 to 500 kg.';
+    if (number == null || number < 30 || number > 500) {
+      return 'Weight must be 30 to 500 kg.';
+    }
     return null;
   }
 
-  Future<void> _chooseBirthDate() async {
-    final today = DateTime.now();
-    final current = _parsedBirth;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current != null && !current.isAfter(today)
-          ? current
-          : DateTime(today.year - 18, today.month, today.day),
-      firstDate: DateTime(1900),
-      lastDate: today,
-      helpText: 'SELECT DATE OF BIRTH',
-    );
-    if (picked != null) _birth.text = _formatDate(picked);
+  void _toggleBirthPicker() {
+    setState(() => _birthPickerOpen = !_birthPickerOpen);
+  }
+
+  void _selectBirthDate(DateTime date) {
+    _birth.text = _formatDate(date);
   }
 
   Future<void> _submit() async {
@@ -289,12 +235,16 @@ class _NameCardEditorState extends State<NameCardEditor> {
     }
   }
 
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final draft = widget.initialCard == null;
     final birthDate = _parsedBirth;
-    final birthLabel = birthDate == null ? 'Not set' : _formatDate(birthDate);
+    final birthLabel = birthDate == null
+        ? 'Select date of birth'
+        : '${birthDate.day.toString().padLeft(2, '0')}-'
+            '${birthDate.month.toString().padLeft(2, '0')}-${birthDate.year}';
     final originalPhotoUrl = widget.initialCard == null
         ? null
         : widget.repository.photoUrl(widget.initialCard!);
@@ -303,6 +253,7 @@ class _NameCardEditorState extends State<NameCardEditor> {
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
           _PhotoField(
             bytes: _photoBytes,
@@ -311,14 +262,14 @@ class _NameCardEditorState extends State<NameCardEditor> {
             onPick: _pickPhoto,
             onRemove: _removePhoto,
           ),
-          const SizedBox(height: UdsSpacing.lg),
+          const SizedBox(height: UdsSpacing.md),
           TextFormField(
             controller: _name,
             maxLength: 50,
             decoration: const InputDecoration(
-              labelText: 'Full name *',
+              labelText: 'Name *',
               hintText: 'e.g. Jane Doe',
-              prefixIcon: Icon(Icons.badge_outlined),
+              counterText: '',
             ),
             validator: (value) {
               final text = value?.trim() ?? '';
@@ -328,118 +279,123 @@ class _NameCardEditorState extends State<NameCardEditor> {
             },
           ),
           const SizedBox(height: UdsSpacing.md),
-          TextFormField(
-            controller: _birth,
-            keyboardType: TextInputType.datetime,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
-              LengthLimitingTextInputFormatter(10),
-            ],
-            decoration: InputDecoration(
-              labelText: 'Date of birth *',
-              hintText: 'YYYY-MM-DD',
-              prefixIcon: const Icon(Icons.calendar_month_outlined),
-              suffixIcon: IconButton(
-                tooltip: 'Choose date',
-                onPressed: _chooseBirthDate,
-                icon: const Icon(Icons.date_range_outlined),
-              ),
-            ),
+          FormField<String>(
+            initialValue: _birth.text,
             validator: _validateDate,
+            builder: (field) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(UdsRadius.sm),
+                  onTap: _toggleBirthPicker,
+                  child: InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: 'Date of birth *',
+                      prefixIcon: const Icon(Icons.calendar_month_outlined),
+                      suffixIcon: Icon(
+                        _birthPickerOpen
+                            ? Icons.keyboard_arrow_up
+                            : Icons.keyboard_arrow_down,
+                      ),
+                      errorText: field.errorText,
+                    ),
+                    child: Text(
+                      birthLabel,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: birthDate == null
+                            ? theme.colorScheme.onSurfaceVariant
+                            : theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+                if (_birthPickerOpen) ...[
+                  const SizedBox(height: UdsSpacing.sm),
+                  _BirthDateWheelPicker(
+                    initialDate: birthDate,
+                    onChanged: (date) {
+                      _selectBirthDate(date);
+                      field.didChange(_birth.text);
+                    },
+                  ),
+                ],
+              ],
+            ),
           ),
           const SizedBox(height: UdsSpacing.md),
-          DropdownButtonFormField<String>(
-            value: _address,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'District',
-              prefixIcon: Icon(Icons.location_on_outlined),
-            ),
-            hint: const Text('Choose a district'),
-            items: _addresses.map((entry) => DropdownMenuItem(
-              value: entry.$1, child: Text(entry.$2),
-            )).toList(),
-            onChanged: (value) => setState(() => _address = value),
+          _ChoiceGroup(
+            label: 'District',
+            entries: _addresses,
+            selectedValue: _address,
+            onSelected: (value) => setState(() => _address = value),
           ),
-          const SizedBox(height: UdsSpacing.lg),
-          Text('Gender', style: theme.textTheme.titleSmall),
-          const SizedBox(height: UdsSpacing.xs),
-          Wrap(
-            spacing: UdsSpacing.xs,
-            runSpacing: UdsSpacing.xs,
-            children: _genders.map((entry) => _GenderOption(
-              label: entry.$2,
-              value: entry.$1,
-              groupValue: _gender,
-              onChanged: (value) => setState(() => _gender = value),
-            )).toList(),
+          const SizedBox(height: UdsSpacing.md),
+          _ChoiceGroup(
+            label: 'Gender',
+            entries: _genders,
+            selectedValue: _gender,
+            onSelected: (value) => setState(() => _gender = value),
           ),
-          const SizedBox(height: UdsSpacing.lg),
+          const SizedBox(height: UdsSpacing.md),
           LayoutBuilder(
             builder: (context, constraints) {
               final heightInput = _NumberWithUnit(
                 controller: _height,
                 label: 'Height',
-                value: _heightUnit,
-                units: const ['cm', 'in'],
+                unit: 'cm',
                 validator: _validateHeight,
-                onUnitChanged: _changeHeightUnit,
+                integerOnly: true,
               );
               final weightInput = _NumberWithUnit(
                 controller: _weight,
                 label: 'Weight',
-                value: _weightUnit,
-                units: const ['kg', 'lb'],
+                unit: 'kg',
                 validator: _validateWeight,
-                onUnitChanged: _changeWeightUnit,
+                integerOnly: false,
               );
-              if (constraints.maxWidth < 420) {
-                return Column(children: [
-                  heightInput,
-                  const SizedBox(height: UdsSpacing.md),
-                  weightInput,
-                ]);
+              if (constraints.maxWidth < 390) {
+                return Column(
+                  children: [
+                    heightInput,
+                    const SizedBox(height: UdsSpacing.md),
+                    weightInput,
+                  ],
+                );
               }
-              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: heightInput),
-                const SizedBox(width: UdsSpacing.md),
-                Expanded(child: weightInput),
-              ]);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: heightInput),
+                  const SizedBox(width: UdsSpacing.md),
+                  Expanded(child: weightInput),
+                ],
+              );
             },
           ),
           const SizedBox(height: UdsSpacing.md),
-          DropdownButtonFormField<String>(
-            value: _race,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Race',
-              prefixIcon: Icon(Icons.category_outlined),
-            ),
-            items: _races.map((entry) => DropdownMenuItem(
-              value: entry.$1, child: Text(entry.$2),
-            )).toList(),
-            onChanged: (value) {
-              if (value != null) setState(() => _race = value);
-            },
+          _ChoiceGroup(
+            label: 'Race',
+            entries: _races,
+            selectedValue: _race,
+            onSelected: (value) => setState(() => _race = value),
           ),
           const SizedBox(height: UdsSpacing.md),
           TextFormField(
             controller: _quote,
-            minLines: 3,
+            minLines: 2,
             maxLines: 4,
             maxLength: 240,
             decoration: const InputDecoration(
-              labelText: 'Personal quote',
-              hintText: 'e.g. “Small steps still move you forward.”',
-              helperText: 'Choose a belief, goal, or reminder that represents this member.',
+              labelText: 'Quote',
+              hintText: 'A line that represents this member',
               alignLabelWithHint: true,
-              prefixIcon: Icon(Icons.format_quote_rounded),
+              counterText: '',
             ),
           ),
           if (widget.initialCard != null) ...[
             const SizedBox(height: UdsSpacing.sm),
             Text(
-              'Program ID: ' + widget.initialCard!.programId,
+              'Program ID: ${widget.initialCard!.programId}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -449,74 +405,49 @@ class _NameCardEditorState extends State<NameCardEditor> {
           FilledButton.icon(
             onPressed: _saving ? null : _submit,
             icon: _saving
-                ? const SizedBox(width: 17, height: 17,
-                    child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(
+                    width: 17,
+                    height: 17,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : Icon(draft ? Icons.add_card_outlined : Icons.save_outlined),
-            label: Text(_saving
-                ? 'Saving...'
-                : draft ? 'Create name card' : 'Save changes'),
+            label: Text(
+              _saving
+                  ? 'Saving...'
+                  : draft
+                      ? 'Create name card'
+                      : 'Save changes',
+            ),
           ),
           const SizedBox(height: UdsSpacing.xs),
-          Text('Photo: JPG, PNG, or WebP, maximum 5 MB.',
+          Text(
+            'Photo: JPG, PNG, or WebP, maximum 5 MB.',
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant)),
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         ],
       ),
     );
 
-    final preview = NameCardPreview(
-      name: _name.text,
-      programId: widget.initialCard?.programId ?? 'UTP-0000',
-      dateOfBirth: birthLabel,
-      age: _age,
-      gender: _label(_gender),
-      race: _label(_race),
-      address: _addressLabel,
-      quote: _quote.text,
-      heightCm: _heightCm,
-      weightKg: _weightKg,
-      photoUrl: _photoBytes == null ? originalPhotoUrl : null,
-      photoBytes: _photoBytes,
-      isDraft: draft,
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final formSection = WorkspaceSection(
-          title: draft ? 'Create a name card' : 'Change name card details',
-          subtitle: 'The member card updates as you fill in the details.',
-          child: form,
-        );
-        final previewSection = WorkspaceSection(
-          title: 'Live card preview',
-          subtitle: 'Move over the card to tilt it. Select it to flip.',
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: UdsSpacing.sm),
-            child: preview,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(UdsSpacing.lg),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(UdsRadius.lg),
+            border: Border.all(color: theme.dividerColor),
           ),
-        );
-        if (constraints.maxWidth < 1040) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              formSection,
-              const SizedBox(height: UdsSpacing.lg),
-              previewSection,
-            ],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(flex: 3, child: formSection),
-            const SizedBox(width: UdsSpacing.lg),
-            Expanded(flex: 2, child: previewSection),
-          ],
-        );
-      },
+          child: form,
+        ),
+      ),
     );
   }
 }
+
 
 class _PhotoField extends StatelessWidget {
   const _PhotoField({
@@ -536,19 +467,23 @@ class _PhotoField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final hasPhoto = bytes != null || (photoUrl != null && photoUrl!.isNotEmpty);
     return Row(
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(UdsRadius.md),
+          borderRadius: BorderRadius.circular(UdsRadius.sm),
           child: Container(
-            width: 92,
-            height: 92,
+            width: 72,
+            height: 72,
             color: theme.colorScheme.surfaceContainerHighest,
             child: bytes != null
                 ? Image.memory(bytes!, fit: BoxFit.cover)
-                : photoUrl != null
-                    ? Image.network(photoUrl!, fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const _PhotoFallback())
+                : hasPhoto
+                    ? Image.network(
+                        photoUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const _PhotoFallback(),
+                      )
                     : const _PhotoFallback(),
           ),
         ),
@@ -557,27 +492,35 @@ class _PhotoField extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Profile photo', style: theme.textTheme.titleSmall),
-              const SizedBox(height: UdsSpacing.xs),
-              Text(filename ?? 'Add a clear, square portrait of the member.',
-                maxLines: 2, overflow: TextOverflow.ellipsis,
+              Text(
+                filename ?? 'Profile photo',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant)),
-              const SizedBox(height: UdsSpacing.sm),
-              Wrap(spacing: UdsSpacing.xs, children: [
-                OutlinedButton.icon(
-                  onPressed: onPick,
-                  icon: const Icon(Icons.upload_outlined, size: 17),
-                  label: Text(bytes == null && photoUrl == null
-                      ? 'Upload photo' : 'Change photo'),
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-                if (bytes != null || photoUrl != null)
-                  IconButton(
-                    tooltip: 'Remove photo',
-                    onPressed: onRemove,
-                    icon: const Icon(Icons.delete_outline),
+              ),
+              const SizedBox(height: UdsSpacing.xs),
+              Wrap(
+                spacing: UdsSpacing.xs,
+                children: [
+                  TextButton.icon(
+                    onPressed: onPick,
+                    icon: Icon(
+                      hasPhoto ? Icons.swap_horiz : Icons.upload_outlined,
+                      size: 17,
+                    ),
+                    label: Text(hasPhoto ? 'Change photo' : 'Upload photo'),
                   ),
-              ]),
+                  if (hasPhoto)
+                    IconButton(
+                      tooltip: 'Remove photo',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onRemove,
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+                ],
+              ),
             ],
           ),
         ),
@@ -588,53 +531,51 @@ class _PhotoField extends StatelessWidget {
 
 class _PhotoFallback extends StatelessWidget {
   const _PhotoFallback();
+
   @override
-  Widget build(BuildContext context) => Center(
-    child: Icon(Icons.person_outline_rounded, size: 38,
-      color: Theme.of(context).colorScheme.onSurfaceVariant),
-  );
+  Widget build(BuildContext context) => Icon(
+        Icons.person_outline_rounded,
+        size: 34,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      );
 }
 
-class _GenderOption extends StatelessWidget {
-  const _GenderOption({
+class _ChoiceGroup extends StatelessWidget {
+  const _ChoiceGroup({
     required this.label,
-    required this.value,
-    required this.groupValue,
-    required this.onChanged,
+    required this.entries,
+    required this.selectedValue,
+    required this.onSelected,
   });
+
   final String label;
-  final String value;
-  final String groupValue;
-  final ValueChanged<String> onChanged;
+  final List<(String, String)> entries;
+  final String? selectedValue;
+  final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    final selected = value == groupValue;
     final theme = Theme.of(context);
-    return InkWell(
-      borderRadius: BorderRadius.circular(UdsRadius.sm),
-      onTap: () => onChanged(value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: UdsSpacing.sm, vertical: UdsSpacing.xs),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(UdsRadius.sm),
-          border: Border.all(color: selected
-              ? theme.colorScheme.primary : theme.dividerColor),
-          color: selected
-              ? theme.colorScheme.primary.withValues(alpha: 0.07)
-              : Colors.transparent,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: theme.textTheme.labelLarge),
+        const SizedBox(height: UdsSpacing.xs),
+        Wrap(
+          spacing: UdsSpacing.xs,
+          runSpacing: UdsSpacing.xs,
+          children: entries.map((entry) {
+            return ChoiceChip(
+              label: Text(entry.$2),
+              selected: entry.$1 == selectedValue,
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              onSelected: (_) => onSelected(entry.$1),
+            );
+          }).toList(growable: false),
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Radio<String>(
-            value: value,
-            groupValue: groupValue,
-            onChanged: (_) => onChanged(value),
-            visualDensity: VisualDensity.compact,
-          ),
-          Text(label, style: theme.textTheme.bodySmall),
-        ]),
-      ),
+      ],
     );
   }
 }
@@ -643,44 +584,277 @@ class _NumberWithUnit extends StatelessWidget {
   const _NumberWithUnit({
     required this.controller,
     required this.label,
-    required this.value,
-    required this.units,
+    required this.unit,
     required this.validator,
-    required this.onUnitChanged,
+    required this.integerOnly,
   });
+
   final TextEditingController controller;
   final String label;
-  final String value;
-  final List<String> units;
+  final String unit;
   final FormFieldValidator<String> validator;
-  final ValueChanged<String> onUnitChanged;
+  final bool integerOnly;
 
   @override
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      keyboardType: integerOnly
+          ? TextInputType.number
+          : const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+        FilteringTextInputFormatter.allow(
+          integerOnly ? RegExp(r'[0-9]') : RegExp(r'[0-9.]'),
+        ),
       ],
       validator: validator,
       decoration: InputDecoration(
         labelText: label,
-        hintText: 'Enter number',
-        suffixIcon: Padding(
-          padding: const EdgeInsets.only(right: UdsSpacing.xs),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: value,
-              items: units.map((unit) => DropdownMenuItem(
-                value: unit, child: Text(unit),
-              )).toList(),
-              onChanged: (next) {
-                if (next != null) onUnitChanged(next);
-              },
+        hintText: 'Enter value',
+        suffixText: unit,
+      ),
+    );
+  }
+}
+
+class _BirthDateWheelPicker extends StatefulWidget {
+  const _BirthDateWheelPicker({
+    required this.initialDate,
+    required this.onChanged,
+  });
+
+  final DateTime? initialDate;
+  final ValueChanged<DateTime> onChanged;
+
+  @override
+  State<_BirthDateWheelPicker> createState() => _BirthDateWheelPickerState();
+}
+
+class _BirthDateWheelPickerState extends State<_BirthDateWheelPicker> {
+  late final DateTime _today;
+  late int _year;
+  late int _month;
+  late int _day;
+  late FixedExtentScrollController _yearController;
+  late FixedExtentScrollController _monthController;
+  late FixedExtentScrollController _dayController;
+
+  @override
+  void initState() {
+    super.initState();
+    _today = DateTime.now();
+    final fallback = DateTime(
+      _today.year - 18,
+      _today.month,
+      math.min(
+        _today.day,
+        DateTime(_today.year - 18, _today.month + 1, 0).day,
+      ).toInt(),
+    );
+    final initial = widget.initialDate ?? fallback;
+    _year = initial.year.clamp(1900, _today.year).toInt();
+    _month = initial.month.clamp(1, _monthCountFor(_year)).toInt();
+    _day = initial.day.clamp(1, _maximumDayFor(_year, _month)).toInt();
+    _yearController = FixedExtentScrollController(initialItem: _year - 1900);
+    _monthController = FixedExtentScrollController(initialItem: _month - 1);
+    _dayController = FixedExtentScrollController(initialItem: _day - 1);
+  }
+
+  int _monthCountFor(int year) => year == _today.year ? _today.month : 12;
+
+  int _maximumDayFor(int year, int month) {
+    final days = DateTime(year, month + 1, 0).day;
+    if (year == _today.year && month == _today.month) {
+      return math.min(days, _today.day).toInt();
+    }
+    return days;
+  }
+
+  void _emit() => widget.onChanged(DateTime(_year, _month, _day));
+
+  void _selectYear(int index) {
+    final nextYear = 1900 + index;
+    final nextMonth = math.min(_month, _monthCountFor(nextYear)).toInt();
+    final nextDay = math.min(
+      _day,
+      _maximumDayFor(nextYear, nextMonth),
+    ).toInt();
+    final monthChanged = nextMonth != _month;
+    final dayChanged = nextDay != _day;
+    setState(() {
+      _year = nextYear;
+      _month = nextMonth;
+      _day = nextDay;
+    });
+    if (monthChanged) _monthController.jumpToItem(_month - 1);
+    if (dayChanged) _dayController.jumpToItem(_day - 1);
+    _emit();
+  }
+
+  void _selectMonth(int index) {
+    final nextMonth = index + 1;
+    final nextDay = math.min(
+      _day,
+      _maximumDayFor(_year, nextMonth),
+    ).toInt();
+    final dayChanged = nextDay != _day;
+    setState(() {
+      _month = nextMonth;
+      _day = nextDay;
+    });
+    if (dayChanged) _dayController.jumpToItem(_day - 1);
+    _emit();
+  }
+
+  void _selectDay(int index) {
+    setState(() => _day = index + 1);
+    _emit();
+  }
+
+  @override
+  void dispose() {
+    _yearController.dispose();
+    _monthController.dispose();
+    _dayController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        UdsSpacing.sm,
+        UdsSpacing.md,
+        UdsSpacing.sm,
+        UdsSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
+        border: Border.all(color: theme.dividerColor),
+        borderRadius: BorderRadius.circular(UdsRadius.md),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _WheelColumn(
+                label: 'YEAR',
+                controller: _yearController,
+                count: _today.year - 1900 + 1,
+                selectedIndex: _year - 1900,
+                itemLabel: (index) => '${1900 + index}',
+                onChanged: _selectYear,
+              ),
+              _WheelColumn(
+                label: 'MONTH',
+                controller: _monthController,
+                count: _monthCountFor(_year),
+                selectedIndex: _month - 1,
+                itemLabel: (index) => _monthName(index + 1),
+                onChanged: _selectMonth,
+              ),
+              _WheelColumn(
+                label: 'DAY',
+                controller: _dayController,
+                count: _maximumDayFor(_year, _month),
+                selectedIndex: _day - 1,
+                itemLabel: (index) => '${index + 1}'.padLeft(2, '0'),
+                onChanged: _selectDay,
+              ),
+            ],
+          ),
+          const SizedBox(height: UdsSpacing.xs),
+          Text(
+            'Scroll to choose year, month, and day.',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-        ),
+        ],
+      ),
+    );
+  }
+
+  String _monthName(int month) => const [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      ][month - 1];
+}
+
+class _WheelColumn extends StatelessWidget {
+  const _WheelColumn({
+    required this.label,
+    required this.controller,
+    required this.count,
+    required this.selectedIndex,
+    required this.itemLabel,
+    required this.onChanged,
+  });
+
+  final String label;
+  final FixedExtentScrollController controller;
+  final int count;
+  final int selectedIndex;
+  final String Function(int index) itemLabel;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: UdsSpacing.xs),
+          SizedBox(
+            height: 132,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  height: 36,
+                  margin: const EdgeInsets.symmetric(horizontal: UdsSpacing.xs),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(UdsRadius.sm),
+                  ),
+                ),
+                ListWheelScrollView.useDelegate(
+                  controller: controller,
+                  itemExtent: 36,
+                  perspective: 0.002,
+                  diameterRatio: 1.6,
+                  physics: const FixedExtentScrollPhysics(),
+                  onSelectedItemChanged: onChanged,
+                  childDelegate: ListWheelChildBuilderDelegate(
+                    childCount: count,
+                    builder: (context, index) => Center(
+                      child: Text(
+                        itemLabel(index),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: index == selectedIndex
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.onSurfaceVariant,
+                          fontWeight: index == selectedIndex
+                              ? FontWeight.w800
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

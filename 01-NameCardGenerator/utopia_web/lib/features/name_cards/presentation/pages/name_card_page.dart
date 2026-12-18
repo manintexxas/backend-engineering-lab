@@ -5,7 +5,7 @@ import 'package:universal_design_system/uds.dart';
 
 import '../../data/models/name_card.dart';
 import '../../data/repositories/name_card_repository.dart';
-import '../widgets/name_card_preview.dart';
+import '../widgets/name_card_display.dart';
 
 class NameCardPage extends StatefulWidget {
   const NameCardPage({
@@ -150,7 +150,7 @@ class _NameCardPageState extends State<NameCardPage> {
   }
 
   String _display(String value) {
-    if (value == 'PREFER NOT TO SAY') return 'Prefer not to say';
+    if (value == 'PREFER NOT TO SAY') return 'Not specified';
     return value
         .split(',')
         .map((segment) => segment
@@ -350,20 +350,78 @@ class _SelectedCardCanvas extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(UdsSpacing.lg),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: NameCardPreview(
-            name: card.name,
-            programId: card.programId,
-            dateOfBirth: dateLabel,
-            age: card.age,
-            gender: gender,
-            race: race,
-            address: address,
-            quote: card.quote,
-            heightCm: card.heightCm,
-            weightKg: card.weightKg,
-            photoUrl: photoUrl,
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              NameCardDisplay(
+                name: card.name,
+                programId: card.programId,
+                dateOfBirth: dateLabel,
+                age: card.age,
+                gender: gender,
+                race: race,
+                address: address,
+                quote: card.quote,
+                heightCm: card.heightCm,
+                weightKg: card.weightKg,
+                photoUrl: photoUrl,
+              ),
+              const SizedBox(height: UdsSpacing.md),
+              _StateStamp(state: card.stateAt()),
+            ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StateStamp extends StatelessWidget {
+  const _StateStamp({required this.state});
+
+  final NameCardState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = switch (state) {
+      NameCardState.newCard => theme.colorScheme.primary,
+      NameCardState.renewed => const Color(0xFF3C8A68),
+      NameCardState.expired => const Color(0xFFB77935),
+      NameCardState.recovery => const Color(0xFF5E83B7),
+      NameCardState.deleted => theme.colorScheme.error,
+    };
+
+    return Transform.rotate(
+      angle: -0.018,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: UdsSpacing.md,
+          vertical: UdsSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.06),
+          border: Border.all(
+            color: color.withValues(alpha: 0.72),
+            width: 1.4,
+          ),
+          borderRadius: BorderRadius.circular(UdsRadius.sm),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.verified_outlined, size: 15, color: color),
+            const SizedBox(width: UdsSpacing.xs),
+            Text(
+              state.label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.1,
+              ),
+            ),
+          ],
         ),
       ),
     );
