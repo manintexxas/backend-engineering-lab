@@ -458,7 +458,7 @@ class _MetricCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(UdsRadius.md),
         child: Ink(
-          padding: const EdgeInsets.all(UdsSpacing.md),
+          padding: const EdgeInsets.all(UdsSpacing.sm),
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
             border: Border.all(
@@ -473,20 +473,10 @@ class _MetricCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.11),
-                      borderRadius: BorderRadius.circular(UdsRadius.sm),
-                    ),
-                    child: Icon(icon, size: 18, color: color),
-                  ),
-                  const SizedBox(width: UdsSpacing.sm),
                   Expanded(
                     child: Text(
                       label,
-                      textAlign: TextAlign.right,
+                      textAlign: TextAlign.left,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
@@ -495,6 +485,16 @@ class _MetricCard extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                  ),
+                  const SizedBox(width: UdsSpacing.xs),
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.11),
+                      borderRadius: BorderRadius.circular(UdsRadius.sm),
+                    ),
+                    child: Icon(icon, size: 15, color: color),
                   ),
                 ],
               ),
@@ -505,18 +505,19 @@ class _MetricCard extends StatelessWidget {
                   Text(
                     value.toString(),
                     style: theme.textTheme.headlineSmall?.copyWith(
-                      fontSize: 26,
-                      height: 1.05,
+                      fontSize: 24,
+                      height: 1,
                       fontWeight: FontWeight.w800,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   Text(
                     helper,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
+                      height: 1.1,
                       color: theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w500,
                     ),
