@@ -63,7 +63,7 @@ class _ListCardPageState extends State<ListCardPage> {
   Future<void> _edit(NameCard card) async {
     final value = await showAuthAnchoredDialog<NameCard>(
       context: context,
-      maxWidth: 560,
+      maxWidth: 760,
       child: EditNameCardDialog(
         card: card,
         repository: widget.repository,
@@ -473,6 +473,7 @@ class _CardRow extends StatelessWidget {
       ),
       child: Text(
         state.label,
+        textAlign: TextAlign.center,
         style: theme.textTheme.labelSmall?.copyWith(
           color: color,
           fontWeight: FontWeight.w700,
@@ -524,7 +525,7 @@ class _CardRow extends StatelessWidget {
               children: [
                 Expanded(child: identity),
                 const SizedBox(width: UdsSpacing.sm),
-                status,
+                SizedBox(width: 100, child: Center(child: status)),
               ],
             ),
             const SizedBox(height: UdsSpacing.xs),
@@ -546,10 +547,7 @@ class _CardRow extends StatelessWidget {
         children: [
           Expanded(child: identity),
           const SizedBox(width: UdsSpacing.md),
-          SizedBox(width: 100, child: Align(
-            alignment: Alignment.centerLeft,
-            child: status,
-          )),
+          SizedBox(width: 100, child: Center(child: status)),
           const SizedBox(width: UdsSpacing.sm),
           actions,
         ],

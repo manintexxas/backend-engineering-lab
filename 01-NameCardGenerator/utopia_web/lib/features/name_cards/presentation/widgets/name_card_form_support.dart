@@ -28,7 +28,6 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
   String? photoName;
   String photoPath = '';
   bool photoRemoved = false;
-  bool birthPickerOpen = false;
   bool saving = false;
 
   static const addresses = <(String, String)>[
@@ -179,6 +178,124 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
     return null;
   }
 
+  Future<DateTime?> _showBirthDateDialog(DateTime? initialDate) {
+    var selectedDate = initialDate ??
+        DateTime(DateTime.now().year - 18, 1, 1);
+
+    return showDialog<DateTime>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Padding(
+              padding: const EdgeInsets.all(UdsSpacing.lg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Theme.of(dialogContext)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(UdsRadius.md),
+                        ),
+                        child: Icon(
+                          Icons.auto_awesome_mosaic_outlined,
+                          color: Theme.of(dialogContext).colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: UdsSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'UTOPIA',
+                              style: Theme.of(dialogContext)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(
+                                    letterSpacing: 1,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                            Text(
+                              'Date of birth',
+                              style: Theme.of(dialogContext)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: UdsSpacing.lg),
+                  NameCardBirthDateWheelPicker(
+                    initialDate: selectedDate,
+                    onChanged: (value) {
+                      setDialogState(() => selectedDate = value);
+                    },
+                  ),
+                  const SizedBox(height: UdsSpacing.md),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: UdsSpacing.sm),
+                      FilledButton(
+                        onPressed: () =>
+                            Navigator.of(dialogContext).pop(selectedDate),
+                        child: const Text('Confirm'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget fieldRow(Widget first, Widget second) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 560) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              first,
+              const SizedBox(height: UdsSpacing.md),
+              second,
+            ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: first),
+            const SizedBox(width: UdsSpacing.md),
+            Expanded(child: second),
+          ],
+        );
+      },
+    );
+  }
+
+
   Widget get photoField {
     final originalPhoto = initialCard == null
         ? null
@@ -236,13 +353,16 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
           const SizedBox(height: UdsSpacing.xs),
           InkWell(
             borderRadius: BorderRadius.circular(UdsRadius.sm),
-            onTap: () => setState(() => birthPickerOpen = !birthPickerOpen),
+            onTap: () async {
+              final selected = await _showBirthDateDialog(date);
+              if (selected == null) return;
+              birthController.text = _formatDate(selected);
+              field.didChange(birthController.text);
+            },
             child: InputDecorator(
               decoration: InputDecoration(
-                suffixIcon: Icon(
-                  birthPickerOpen
-                      ? Icons.keyboard_arrow_up
-                      : Icons.calendar_month_outlined,
+                suffixIcon: const Icon(
+                  Icons.calendar_month_outlined,
                   size: 19,
                 ),
                 errorText: field.errorText,
@@ -262,16 +382,6 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
               ),
             ),
           ),
-          if (birthPickerOpen) ...[
-            const SizedBox(height: UdsSpacing.sm),
-            NameCardBirthDateWheelPicker(
-              initialDate: date,
-              onChanged: (selected) {
-                birthController.text = _formatDate(selected);
-                field.didChange(birthController.text);
-              },
-            ),
-          ],
         ],
       ),
     );

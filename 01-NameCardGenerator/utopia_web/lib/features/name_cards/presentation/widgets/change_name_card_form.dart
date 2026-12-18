@@ -40,7 +40,7 @@ class _ChangeNameCardFormState extends NameCardFormState<ChangeNameCardForm> {
     const gap = SizedBox(height: UdsSpacing.sm);
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 480),
+      constraints: const BoxConstraints(maxWidth: 760),
       child: Form(
         key: formKey,
         child: Column(
@@ -49,26 +49,13 @@ class _ChangeNameCardFormState extends NameCardFormState<ChangeNameCardForm> {
           children: [
             photoField,
             gap,
-            nameField,
+            fieldRow(nameField, birthField),
             gap,
-            birthField,
+            fieldRow(districtField, genderField),
             gap,
-            districtField,
+            fieldRow(heightField, weightField),
             gap,
-            genderField,
-            gap,
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: heightField),
-                const SizedBox(width: UdsSpacing.sm),
-                Expanded(child: weightField),
-              ],
-            ),
-            gap,
-            raceField,
-            gap,
-            quoteField,
+            fieldRow(raceField, quoteField),
             const SizedBox(height: UdsSpacing.md),
             Text(
               'Program ID: ${widget.card.programId}',

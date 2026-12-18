@@ -29,6 +29,7 @@ class _NameCardPageState extends State<NameCardPage> {
   NameCard? _selectedCard;
   bool _searching = false;
   bool _showSuggestions = false;
+  bool _searchExpanded = false;
   bool _loadingCard = false;
 
   @override
@@ -123,6 +124,7 @@ class _NameCardPageState extends State<NameCardPage> {
     setState(() {
       _loadingCard = true;
       _showSuggestions = false;
+      _searchExpanded = false;
       _selectedCard = null;
       _searchController.text = suggestion.name;
     });
@@ -134,6 +136,17 @@ class _NameCardPageState extends State<NameCardPage> {
     } finally {
       if (mounted) setState(() => _loadingCard = false);
     }
+  }
+
+  void _collapseSearch() {
+    _searchVersion++;
+    _debounce?.cancel();
+    setState(() {
+      _searchExpanded = false;
+      _showSuggestions = false;
+      _searching = false;
+      _suggestions = const [];
+    });
   }
 
   void _message(String message) {
@@ -175,129 +188,150 @@ class _NameCardPageState extends State<NameCardPage> {
 
     return Padding(
       padding: const EdgeInsets.all(UdsSpacing.xl),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: SizedBox(
-                    height: 56,
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: _onSearchChanged,
-                      decoration: InputDecoration(
-                        hintText: 'Search a member by name or program ID',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: _searchController.text.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Clear search',
-                                onPressed: () {
-                                  _searchController.clear();
-                                  _onSearchChanged('');
-                                },
-                                icon: const Icon(Icons.close),
-                              ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final searchWidth = (constraints.maxWidth - 32)
+              .clamp(48.0, 560.0)
+              .toDouble();
+
+          return Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface.withValues(alpha: 0.48),
+              borderRadius: BorderRadius.circular(UdsRadius.lg),
+              border: Border.all(color: theme.dividerColor),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(UdsSpacing.md),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 340),
+                          curve: Curves.easeInOutCubic,
+                          width: _searchExpanded ? searchWidth : 48,
+                          height: 52,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            child: _searchExpanded
+                                ? TextField(
+                                    key: const ValueKey('expanded-search'),
+                                    controller: _searchController,
+                                    autofocus: true,
+                                    onChanged: _onSearchChanged,
+                                    decoration: InputDecoration(
+                                      hintText: 'Search name or program ID',
+                                      prefixIcon: const Icon(Icons.search),
+                                      suffixIcon: IconButton(
+                                        tooltip: 'Close search',
+                                        onPressed: _collapseSearch,
+                                        icon: const Icon(Icons.close),
+                                      ),
+                                      isDense: true,
+                                    ),
+                                  )
+                                : IconButton(
+                                    key: const ValueKey('utopia-search-trigger'),
+                                    tooltip: 'Search name cards',
+                                    onPressed: () {
+                                      setState(() => _searchExpanded = true);
+                                    },
+                                    icon: const Icon(
+                                      Icons.auto_awesome_mosaic_outlined,
+                                      size: 22,
+                                    ),
+                                  ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: UdsSpacing.lg),
-              Expanded(
-                child: Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surface.withValues(alpha: 0.48),
-                    borderRadius: BorderRadius.circular(UdsRadius.lg),
-                    border: Border.all(color: theme.dividerColor),
-                  ),
-                  child: AnimatedSwitcher(
-                    duration: UdsMotion.normal,
-                    child: _loadingCard
-                        ? const Center(
-                            key: ValueKey('loading'),
-                            child: CircularProgressIndicator(),
-                          )
-                        : card == null
-                            ? const _EmptyCanvas(key: ValueKey('empty'))
-                            : _SelectedCardCanvas(
-                                key: ValueKey(card.programId),
-                                card: card,
-                                photoUrl: widget.repository.photoUrl(card),
-                                dateLabel: _dateLabel(card.dateOfBirth),
-                                gender: _display(card.gender),
-                                race: _display(card.race),
-                                address: _addressLabel(card.address),
-                              ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (_showSuggestions)
-            Positioned(
-              top: 56 + UdsSpacing.sm,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: 760,
-                    maxHeight: 240,
-                  ),
-                  child: Material(
-                    color: theme.colorScheme.surface,
-                    elevation: 6,
-                    borderRadius: BorderRadius.circular(UdsRadius.md),
-                    clipBehavior: Clip.antiAlias,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: theme.dividerColor),
-                        borderRadius: BorderRadius.circular(UdsRadius.md),
+                    Expanded(
+                      child: AnimatedSwitcher(
+                        duration: UdsMotion.normal,
+                        child: _loadingCard
+                            ? const Center(
+                                key: ValueKey('loading'),
+                                child: CircularProgressIndicator(),
+                              )
+                            : card == null
+                                ? const _EmptyCanvas(key: ValueKey('empty'))
+                                : _SelectedCardCanvas(
+                                    key: ValueKey(card.programId),
+                                    card: card,
+                                    photoUrl: widget.repository.photoUrl(card),
+                                    dateLabel: _dateLabel(card.dateOfBirth),
+                                    gender: _display(card.gender),
+                                    race: _display(card.race),
+                                    address: _addressLabel(card.address),
+                                  ),
                       ),
-                      child: _searching
-                          ? const Padding(
-                              padding: EdgeInsets.all(UdsSpacing.md),
-                              child: LinearProgressIndicator(),
-                            )
-                          : _suggestions.isEmpty
+                    ),
+                  ],
+                ),
+                if (_showSuggestions && _searchExpanded)
+                  Positioned(
+                    top: 76,
+                    left: UdsSpacing.md,
+                    width: searchWidth,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 240),
+                      child: Material(
+                        color: theme.colorScheme.surface,
+                        elevation: 6,
+                        borderRadius: BorderRadius.circular(UdsRadius.md),
+                        clipBehavior: Clip.antiAlias,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(color: theme.dividerColor),
+                            borderRadius: BorderRadius.circular(UdsRadius.md),
+                          ),
+                          child: _searching
                               ? const Padding(
                                   padding: EdgeInsets.all(UdsSpacing.md),
-                                  child: Text('No matching members found.'),
+                                  child: LinearProgressIndicator(),
                                 )
-                              : ListView.separated(
-                                  shrinkWrap: true,
-                                  itemCount: _suggestions.length,
-                                  separatorBuilder: (_, __) => Divider(
-                                    height: 1,
-                                    color: theme.dividerColor,
-                                  ),
-                                  itemBuilder: (context, index) {
-                                    final item = _suggestions[index];
-                                    return ListTile(
-                                      dense: true,
-                                      leading: const Icon(Icons.person_outline),
-                                      title: Text(item.name),
-                                      subtitle: Text(item.programId),
-                                      trailing: const Icon(
-                                        Icons.north_west,
-                                        size: 16,
+                              : _suggestions.isEmpty
+                                  ? const Padding(
+                                      padding: EdgeInsets.all(UdsSpacing.md),
+                                      child: Text('No matching members found.'),
+                                    )
+                                  : ListView.separated(
+                                      shrinkWrap: true,
+                                      itemCount: _suggestions.length,
+                                      separatorBuilder: (_, __) => Divider(
+                                        height: 1,
+                                        color: theme.dividerColor,
                                       ),
-                                      onTap: () => _select(item),
-                                    );
-                                  },
-                                ),
+                                      itemBuilder: (context, index) {
+                                        final item = _suggestions[index];
+                                        return ListTile(
+                                          dense: true,
+                                          leading: const Icon(Icons.person_outline),
+                                          title: Text(item.name),
+                                          subtitle: Text(item.programId),
+                                          trailing: const Icon(
+                                            Icons.north_west,
+                                            size: 16,
+                                          ),
+                                          onTap: () => _select(item),
+                                        );
+                                      },
+                                    ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
+              ],
             ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -327,7 +361,7 @@ class _EmptyCanvas extends StatelessWidget {
           ),
           const SizedBox(height: UdsSpacing.xs),
           Text(
-            'Search a member above to place their card here.',
+            'Open the UTOPIA mark above to search for a member.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

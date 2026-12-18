@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 
@@ -33,11 +35,22 @@ class _OverviewData {
 
 class _OverviewPageState extends State<OverviewPage> {
   late Future<_OverviewData> _future;
+  DateTime _now = DateTime.now();
+  Timer? _clockTimer;
 
   @override
   void initState() {
     super.initState();
     _future = _load();
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _clockTimer?.cancel();
+    super.dispose();
   }
 
   Future<_OverviewData> _load() async {
@@ -91,11 +104,11 @@ class _OverviewPageState extends State<OverviewPage> {
               const SizedBox(height: UdsSpacing.lg),
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final columns = constraints.maxWidth >= 1120
-                      ? 5
-                      : constraints.maxWidth >= 720
-                          ? 3
-                          : 2;
+                  final columns = constraints.maxWidth >= 620
+                      ? 3
+                      : constraints.maxWidth >= 380
+                          ? 2
+                          : 1;
                   return GridView.count(
                     crossAxisCount: columns,
                     crossAxisSpacing: UdsSpacing.md,
@@ -111,6 +124,7 @@ class _OverviewPageState extends State<OverviewPage> {
                           color: _stateColor(context, item.$1),
                           icon: _stateIcon(item.$1),
                         ),
+                      _DateTimeMetric(now: _now),
                     ],
                   );
                 },
@@ -255,9 +269,9 @@ class _StatusMetric extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  count.toString(),
-                  style: theme.textTheme.headlineSmall?.copyWith(
+                _RollingText(
+                  value: count.toString(),
+                  style: theme.textTheme.headlineSmall!.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -274,6 +288,163 @@ class _StatusMetric extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+class _DateTimeMetric extends StatelessWidget {
+  const _DateTimeMetric({required this.now});
+
+  final DateTime now;
+
+  static const _weekdays = [
+    'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun',
+  ];
+  static const _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final date = '${_weekdays[now.weekday - 1]}, '
+        '${now.day.toString().padLeft(2, '0')} '
+        '${_months[now.month - 1]} ${now.year}';
+    final time = '${now.hour.toString().padLeft(2, '0')}:'
+        '${now.minute.toString().padLeft(2, '0')}:'
+        '${now.second.toString().padLeft(2, '0')}';
+
+    return Container(
+      padding: const EdgeInsets.all(UdsSpacing.md),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border.all(color: theme.dividerColor),
+        borderRadius: BorderRadius.circular(UdsRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 17,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: UdsSpacing.sm),
+              Expanded(
+                child: _RollingText(
+                  value: date,
+                  style: theme.textTheme.labelMedium!.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  duration: const Duration(milliseconds: 1700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: UdsSpacing.md),
+          _RollingText(
+            value: time,
+            style: theme.textTheme.headlineSmall!.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+            ),
+            duration: const Duration(milliseconds: 650),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RollingText extends StatelessWidget {
+  const _RollingText({
+    required this.value,
+    required this.style,
+    this.duration = const Duration(milliseconds: 1800),
+  });
+
+  final String value;
+  final TextStyle style;
+  final Duration duration;
+
+  Widget _character(String character, int index) {
+    final digit = int.tryParse(character);
+    if (digit == null) return Text(character, style: style);
+
+    return _RollingDigit(
+      key: ValueKey('rolling-digit-$index-${value.length}'),
+      digit: digit,
+      style: style,
+      duration: duration,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        for (var index = 0; index < value.length; index++)
+          _character(value[index], index),
+      ],
+    );
+  }
+}
+
+class _RollingDigit extends StatelessWidget {
+  const _RollingDigit({
+    super.key,
+    required this.digit,
+    required this.style,
+    required this.duration,
+  });
+
+  final int digit;
+  final TextStyle style;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final fontSize = style.fontSize ?? 18;
+    final digitHeight = fontSize * 1.28;
+    final digitWidth = fontSize * 0.68;
+
+    return SizedBox(
+      width: digitWidth,
+      height: digitHeight,
+      child: ClipRect(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: digit.toDouble()),
+          duration: duration,
+          curve: Curves.easeInOutCubic,
+          builder: (context, position, child) {
+            return Transform.translate(
+              offset: Offset(0, -position * digitHeight),
+              child: child,
+            );
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var value = 0; value <= 9; value++)
+                SizedBox(
+                  width: digitWidth,
+                  height: digitHeight,
+                  child: Center(
+                    child: Text(value.toString(), style: style),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -300,9 +471,9 @@ class _LifecycleChart extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                total.toString(),
-                style: theme.textTheme.headlineSmall?.copyWith(
+              _RollingText(
+                value: total.toString(),
+                style: theme.textTheme.headlineSmall!.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -369,10 +540,9 @@ class _LifecycleChart extends StatelessWidget {
                   const SizedBox(width: UdsSpacing.md),
                   SizedBox(
                     width: 26,
-                    child: Text(
-                      item.$2.toString(),
-                      textAlign: TextAlign.end,
-                      style: theme.textTheme.bodySmall?.copyWith(
+                    child: _RollingText(
+                      value: item.$2.toString(),
+                      style: theme.textTheme.bodySmall!.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -462,9 +632,9 @@ class _ArchiveCount extends StatelessWidget {
             ),
           ),
         ),
-        Text(
-          count.toString(),
-          style: theme.textTheme.titleMedium?.copyWith(
+        _RollingText(
+          value: count.toString(),
+          style: theme.textTheme.titleMedium!.copyWith(
             fontWeight: FontWeight.w800,
             color: color,
           ),

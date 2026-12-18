@@ -37,7 +37,7 @@ class _CreateNameCardFormState extends NameCardFormState<CreateNameCardForm> {
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: const BoxConstraints(maxWidth: 760),
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(UdsSpacing.md),
@@ -54,26 +54,13 @@ class _CreateNameCardFormState extends NameCardFormState<CreateNameCardForm> {
               children: [
                 photoField,
                 gap,
-                nameField,
+                fieldRow(nameField, birthField),
                 gap,
-                birthField,
+                fieldRow(districtField, genderField),
                 gap,
-                districtField,
+                fieldRow(heightField, weightField),
                 gap,
-                genderField,
-                gap,
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: heightField),
-                    const SizedBox(width: UdsSpacing.sm),
-                    Expanded(child: weightField),
-                  ],
-                ),
-                gap,
-                raceField,
-                gap,
-                quoteField,
+                fieldRow(raceField, quoteField),
                 const SizedBox(height: UdsSpacing.md),
                 NameCardFormPrimaryButton(
                   label: 'Create name card',
