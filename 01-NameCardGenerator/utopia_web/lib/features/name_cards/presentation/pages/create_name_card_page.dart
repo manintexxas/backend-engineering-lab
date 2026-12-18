@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/models/name_card.dart';
 import '../../data/repositories/name_card_repository.dart';
-import '../widgets/name_card_editor.dart';
+import '../widgets/create_name_card_form.dart';
 
 class CreateNameCardPage extends StatelessWidget {
   const CreateNameCardPage({

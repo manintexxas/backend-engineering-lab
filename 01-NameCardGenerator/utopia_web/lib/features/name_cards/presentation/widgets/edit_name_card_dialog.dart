@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/models/name_card.dart';
 import '../../data/repositories/name_card_repository.dart';
 import 'auth_anchored_dialog.dart';
-import 'name_card_editor.dart';
+import 'change_name_card_form.dart';
 
 class EditNameCardDialog extends StatelessWidget {
   const EditNameCardDialog({
@@ -21,9 +21,9 @@ class EditNameCardDialog extends StatelessWidget {
       icon: Icons.edit_outlined,
       title: 'Change name card',
       description: 'Update member information and profile photo.',
-      child: NameCardEditor(
+      child: ChangeNameCardForm(
         repository: repository,
-        initialCard: card,
+        card: card,
         onCancel: () => Navigator.of(context).pop(),
         onSaved: (updated) => Navigator.of(context).pop(updated),
       ),
