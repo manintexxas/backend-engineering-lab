@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 
@@ -35,28 +33,11 @@ class _OverviewData {
 
 class _OverviewPageState extends State<OverviewPage> {
   late Future<_OverviewData> _future;
-  DateTime _now = DateTime.now();
-  Timer? _clockTimer;
 
   @override
   void initState() {
     super.initState();
     _future = _load();
-    final now = DateTime.now();
-    final secondsUntilNextMinute = 60 - now.second;
-    _clockTimer = Timer(Duration(seconds: secondsUntilNextMinute), () {
-      if (!mounted) return;
-      setState(() => _now = DateTime.now());
-      _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-        if (mounted) setState(() => _now = DateTime.now());
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _clockTimer?.cancel();
-    super.dispose();
   }
 
   Future<_OverviewData> _load() async {
@@ -130,7 +111,7 @@ class _OverviewPageState extends State<OverviewPage> {
                           color: _stateColor(context, item.$1),
                           icon: _stateIcon(item.$1),
                         ),
-                      _DateTimeMetric(now: _now),
+                      const _DateTimeMetric(),
                     ],
                   );
                 },
@@ -301,9 +282,7 @@ class _StatusMetric extends StatelessWidget {
 
 
 class _DateTimeMetric extends StatelessWidget {
-  const _DateTimeMetric({required this.now});
-
-  final DateTime now;
+  const _DateTimeMetric();
 
   static const _weekdays = [
     'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun',
@@ -316,11 +295,10 @@ class _DateTimeMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final now = DateTime.now();
     final date = '${_weekdays[now.weekday - 1]}, '
         '${now.day.toString().padLeft(2, '0')} '
         '${_months[now.month - 1]} ${now.year}';
-    final time = '${now.hour.toString().padLeft(2, '0')}:'
-        '${now.minute.toString().padLeft(2, '0')}';
 
     return Container(
       padding: const EdgeInsets.all(UdsSpacing.md),
@@ -352,77 +330,8 @@ class _DateTimeMetric extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: UdsSpacing.md),
-          _RollingTime(
-            value: time,
-            style: theme.textTheme.headlineSmall!.copyWith(
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-            ),
-          ),
         ],
       ),
-    );
-  }
-}
-
-class _RollingTime extends StatelessWidget {
-  const _RollingTime({
-    required this.value,
-    required this.style,
-  });
-
-  final String value;
-  final TextStyle style;
-
-  Widget _digit(String character, int index, double digitHeight) {
-    final fontSize = style.fontSize ?? 20;
-
-    return SizedBox(
-      key: ValueKey('clock-slot-$index'),
-      width: fontSize * 0.72,
-      height: digitHeight,
-      child: ClipRect(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 420),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, animation) {
-            final slide = Tween<Offset>(
-              begin: const Offset(0, 0.65),
-              end: Offset.zero,
-            ).animate(animation);
-
-            return SlideTransition(
-              position: slide,
-              child: child,
-            );
-          },
-          child: Text(
-            character,
-            key: ValueKey(character),
-            textAlign: TextAlign.center,
-            style: style,
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final fontSize = style.fontSize ?? 20;
-    final digitHeight = fontSize * 1.35;
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var index = 0; index < value.length; index++)
-          if (value[index] == ':')
-            Text(':', style: style)
-          else
-            _digit(value[index], index, digitHeight),
-      ],
     );
   }
 }
