@@ -63,6 +63,8 @@ class _NameCardPageState extends State<NameCardPage> {
       _loadingCard = true;
       _selectedCard = null;
       _showSuggestions = false;
+      _searchExpanded = false;
+      _searching = false;
       _suggestions = const [];
     });
     try {
