@@ -494,19 +494,23 @@ class _NameCardEditorState extends State<NameCardEditor> {
       ),
     );
 
+    final editorContent = draft
+        ? Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(UdsSpacing.md),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(UdsRadius.lg),
+              border: Border.all(color: theme.dividerColor),
+            ),
+            child: form,
+          )
+        : form;
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 960),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(UdsSpacing.md),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(UdsRadius.lg),
-            border: Border.all(color: theme.dividerColor),
-          ),
-          child: form,
-        ),
+        child: editorContent,
       ),
     );
   }
