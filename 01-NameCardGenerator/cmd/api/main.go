@@ -54,10 +54,16 @@ func run() error {
 	handler := httpHandler.NewNameCardHandler(nameCardService)
 	router := httpHandler.NewRouter(handler)
 
+	// Enable localhost CORS only during development.
+	var apiHandler http.Handler = router
+	if cfg.AppEnv == "development" {
+		apiHandler = httpHandler.DevelopmentCORS(router)
+	}
+
 	// Configure HTTP server.
 	server := &http.Server{
 		Addr:              fmt.Sprintf("%s:%d", cfg.AppHost, cfg.AppPort),
-		Handler:           router,
+		Handler:           apiHandler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

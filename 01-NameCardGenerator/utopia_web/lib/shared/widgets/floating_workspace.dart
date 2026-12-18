@@ -1,13 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:universal_design_system/uds.dart';
+
+import '../../features/name_cards/data/repositories/name_card_repository.dart';
+import '../../features/name_cards/presentation/pages/create_name_card_page.dart';
+import '../../features/name_cards/presentation/pages/name_card_page.dart';
+import '../../features/name_cards/presentation/pages/overview_page.dart';
+import '../../features/name_cards/presentation/pages/settings_page.dart';
 import 'expandable_sidebar.dart';
 
 class FloatingWorkspace extends StatefulWidget {
   const FloatingWorkspace({
     super.key,
+    required this.repository,
+    required this.apiBaseUrl,
     required this.onToggleTheme,
     required this.isDarkMode,
   });
 
+  final NameCardRepository repository;
+  final String apiBaseUrl;
   final VoidCallback onToggleTheme;
   final bool isDarkMode;
 
@@ -17,6 +28,8 @@ class FloatingWorkspace extends StatefulWidget {
 
 class _FloatingWorkspaceState extends State<FloatingWorkspace> {
   int _selectedIndex = 0;
+  int _pageVersion = 0;
+  String? _selectedProgramId;
 
   static const _pages = <String>[
     'Overview',
@@ -25,14 +38,61 @@ class _FloatingWorkspaceState extends State<FloatingWorkspace> {
     'Settings',
   ];
 
+  void _openCard(String programId) {
+    setState(() {
+      _selectedProgramId = programId;
+      _selectedIndex = 1;
+    });
+  }
+
+  void _openCreate() {
+    setState(() => _selectedIndex = 2);
+  }
+
+  void _onCreated(String programId) {
+    setState(() {
+      _pageVersion++;
+      _selectedProgramId = programId;
+      _selectedIndex = 1;
+    });
+  }
+
+  List<Widget> _buildPages() {
+    return [
+      OverviewPage(
+        key: ValueKey('overview-$_pageVersion'),
+        repository: widget.repository,
+        onOpenCard: _openCard,
+        onCreate: _openCreate,
+      ),
+      NameCardPage(
+        key: ValueKey('name-card-$_pageVersion'),
+        repository: widget.repository,
+        initialProgramId: _selectedProgramId,
+      ),
+      CreateNameCardPage(
+        key: ValueKey('create-$_pageVersion'),
+        repository: widget.repository,
+        onCreated: _onCreated,
+      ),
+      SettingsPage(
+        key: ValueKey('settings-$_pageVersion'),
+        isDarkMode: widget.isDarkMode,
+        onToggleTheme: widget.onToggleTheme,
+        apiBaseUrl: widget.apiBaseUrl,
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     return Scaffold(
       body: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 760;
-          final outerPadding = compact ? 12.0 : 32.0;
+          final outerPadding = compact ? 12.0 : UdsSpacing.xl;
 
           return Container(
             decoration: BoxDecoration(
@@ -51,13 +111,15 @@ class _FloatingWorkspaceState extends State<FloatingWorkspace> {
                   constraints: const BoxConstraints(maxWidth: 1440),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(compact ? 14 : 16),
+                    borderRadius: BorderRadius.circular(
+                      compact ? UdsRadius.md : UdsRadius.lg,
+                    ),
                     border: Border.all(color: theme.dividerColor),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.10),
-                        blurRadius: 36,
-                        offset: const Offset(0, 16),
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 28,
+                        offset: const Offset(0, 12),
                       ),
                     ],
                   ),
@@ -66,8 +128,12 @@ class _FloatingWorkspaceState extends State<FloatingWorkspace> {
                     children: [
                       ExpandableSidebar(
                         selectedIndex: _selectedIndex,
-                        onSelect: (index) =>
-                            setState(() => _selectedIndex = index),
+                        onSelect: (index) {
+                          setState(() {
+                            _selectedIndex = index;
+                            if (index != 1) _selectedProgramId = null;
+                          });
+                        },
                         compact: compact,
                       ),
                       Expanded(
@@ -79,8 +145,9 @@ class _FloatingWorkspaceState extends State<FloatingWorkspace> {
                               isDarkMode: widget.isDarkMode,
                             ),
                             Expanded(
-                              child: _PlaceholderPage(
-                                title: _pages[_selectedIndex],
+                              child: IndexedStack(
+                                index: _selectedIndex,
+                                children: _buildPages(),
                               ),
                             ),
                           ],
@@ -112,55 +179,40 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     return Container(
       height: 68,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: UdsSpacing.lg),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: theme.dividerColor)),
       ),
       child: Row(
         children: [
-          Text(title, style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          )),
+          Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const Spacer(),
           IconButton(
             tooltip: isDarkMode ? 'Switch to light mode' : 'Switch to dark mode',
             onPressed: onToggleTheme,
-            icon: Icon(isDarkMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+            icon: Icon(
+              isDarkMode
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+            ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: UdsSpacing.sm),
           CircleAvatar(
             radius: 16,
-            backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.12),
-            child: Icon(Icons.person_outline, size: 18, color: theme.colorScheme.primary),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage({required this.title});
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.dashboard_customize_outlined,
-              size: 42, color: theme.colorScheme.primary),
-          const SizedBox(height: 16),
-          Text(title, style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          Text(
-            'Workspace is ready. This section is coming next.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+            backgroundColor:
+                theme.colorScheme.primary.withValues(alpha: 0.12),
+            child: Icon(
+              Icons.person_outline,
+              size: 18,
+              color: theme.colorScheme.primary,
             ),
           ),
         ],

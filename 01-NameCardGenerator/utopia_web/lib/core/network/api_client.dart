@@ -19,67 +19,90 @@ class ApiClient {
     String path, {
     Map<String, String>? headers,
     Map<String, String>? queryParameters,
-  }) {
-    final uri = config.resolve(path).replace(
-      queryParameters: queryParameters,
+  }) async {
+    final uri = config.resolve(path);
+    final requestUri = queryParameters == null
+        ? uri
+        : uri.replace(queryParameters: queryParameters);
+
+    final value = await _send(
+      () => _httpClient.get(requestUri, headers: _headers(headers)),
     );
-    return _send(
-      () => _httpClient.get(uri, headers: _headers(headers)),
+    return _asMap(value);
+  }
+
+  Future<List<dynamic>> getList(
+    String path, {
+    Map<String, String>? headers,
+    Map<String, String>? queryParameters,
+  }) async {
+    final uri = config.resolve(path);
+    final requestUri = queryParameters == null
+        ? uri
+        : uri.replace(queryParameters: queryParameters);
+
+    final value = await _send(
+      () => _httpClient.get(requestUri, headers: _headers(headers)),
     );
+    return _asList(value);
   }
 
   Future<Map<String, dynamic>> post(
     String path, {
     Object? body,
     Map<String, String>? headers,
-  }) {
-    return _send(
+  }) async {
+    final value = await _send(
       () => _httpClient.post(
         config.resolve(path),
         headers: _headers(headers),
         body: body == null ? null : jsonEncode(body),
       ),
     );
+    return _asMap(value);
   }
 
   Future<Map<String, dynamic>> put(
     String path, {
     Object? body,
     Map<String, String>? headers,
-  }) {
-    return _send(
+  }) async {
+    final value = await _send(
       () => _httpClient.put(
         config.resolve(path),
         headers: _headers(headers),
         body: body == null ? null : jsonEncode(body),
       ),
     );
+    return _asMap(value);
   }
 
   Future<Map<String, dynamic>> patch(
     String path, {
     Object? body,
     Map<String, String>? headers,
-  }) {
-    return _send(
+  }) async {
+    final value = await _send(
       () => _httpClient.patch(
         config.resolve(path),
         headers: _headers(headers),
         body: body == null ? null : jsonEncode(body),
       ),
     );
+    return _asMap(value);
   }
 
   Future<Map<String, dynamic>> delete(
     String path, {
     Map<String, String>? headers,
-  }) {
-    return _send(
+  }) async {
+    final value = await _send(
       () => _httpClient.delete(
         config.resolve(path),
         headers: _headers(headers),
       ),
     );
+    return _asMap(value);
   }
 
   Map<String, String> _headers(Map<String, String>? extra) => {
@@ -88,7 +111,7 @@ class ApiClient {
         ...?extra,
       };
 
-  Future<Map<String, dynamic>> _send(
+  Future<Object?> _send(
     Future<http.Response> Function() request,
   ) async {
     late final http.Response response;
@@ -98,7 +121,7 @@ class ApiClient {
     } on TimeoutException {
       throw const ApiException(
         kind: ApiExceptionKind.timeout,
-        message: 'Request timed out.',
+        message: 'The server took too long to respond.',
       );
     } on http.ClientException {
       throw const ApiException(
@@ -113,31 +136,51 @@ class ApiClient {
       );
     }
 
-    final decoded = _decodeBody(response.body);
+    final body = response.body.trim();
+    Object? decoded;
+
+    if (body.isNotEmpty) {
+      try {
+        decoded = jsonDecode(body);
+      } on FormatException {
+        decoded = null;
+      }
+    }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw _mapHttpError(response.statusCode, decoded);
     }
 
-    if (response.body.trim().isEmpty) {
-      return <String, dynamic>{};
+    if (body.isEmpty) return null;
+
+    if (decoded == null) {
+      throw const ApiException(
+        kind: ApiExceptionKind.unexpected,
+        message: 'The server returned an invalid JSON response.',
+      );
     }
 
-    if (decoded is Map<String, dynamic>) return decoded;
+    return decoded;
+  }
+
+  Map<String, dynamic> _asMap(Object? value) {
+    if (value == null) return <String, dynamic>{};
+    if (value is Map<String, dynamic>) return value;
 
     throw const ApiException(
       kind: ApiExceptionKind.unexpected,
-      message: 'The server returned an unsupported response format.',
+      message: 'The server response was not a JSON object.',
     );
   }
 
-  Object? _decodeBody(String body) {
-    if (body.trim().isEmpty) return null;
-    try {
-      return jsonDecode(body);
-    } on FormatException {
-      return null;
-    }
+  List<dynamic> _asList(Object? value) {
+    if (value == null) return <dynamic>[];
+    if (value is List<dynamic>) return value;
+
+    throw const ApiException(
+      kind: ApiExceptionKind.unexpected,
+      message: 'The server response was not a JSON list.',
+    );
   }
 
   ApiException _mapHttpError(int status, Object? body) {
@@ -146,8 +189,7 @@ class ApiClient {
 
     if (body is Map<String, dynamic>) {
       code = body['code']?.toString();
-      message = body['message']?.toString() ??
-          body['error']?.toString();
+      message = body['message']?.toString() ?? body['error']?.toString();
     }
 
     final kind = switch (status) {
