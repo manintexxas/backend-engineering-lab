@@ -72,9 +72,9 @@ class NameCardRepository {
 
   String? photoUrl(NameCard card) {
     final path = card.photoPath.trim();
-    if (path.isEmpty) return null;
-
-    final filename = path.replaceAll(r'\', '/').split('/').last;
+    final filename = path.isEmpty
+        ? 'noFilter.webp'
+        : path.replaceAll(r'\', '/').split('/').last;
     if (filename.isEmpty || filename == '.' || filename == '..') return null;
 
     return _apiClient.config
