@@ -111,7 +111,7 @@ class _OverviewPageState extends State<OverviewPage> {
                           color: _stateColor(context, item.$1),
                           icon: _stateIcon(item.$1),
                         ),
-                      const _DateTimeMetric(),
+                      _TotalMetric(total: total),
                     ],
                   );
                 },
@@ -281,24 +281,15 @@ class _StatusMetric extends StatelessWidget {
 }
 
 
-class _DateTimeMetric extends StatelessWidget {
-  const _DateTimeMetric();
+class _TotalMetric extends StatelessWidget {
+  const _TotalMetric({required this.total});
 
-  static const _weekdays = [
-    'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun',
-  ];
-  static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
+  final int total;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final now = DateTime.now();
-    final date = '${_weekdays[now.weekday - 1]}, '
-        '${now.day.toString().padLeft(2, '0')} '
-        '${_months[now.month - 1]} ${now.year}';
+    final color = theme.colorScheme.primary;
 
     return Container(
       padding: const EdgeInsets.all(UdsSpacing.md),
@@ -307,28 +298,44 @@ class _DateTimeMetric extends StatelessWidget {
         border: Border.all(color: theme.dividerColor),
         borderRadius: BorderRadius.circular(UdsRadius.md),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(
-                Icons.calendar_today_outlined,
-                size: 17,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: UdsSpacing.sm),
-              Expanded(
-                child: Text(
-                  date,
-                  style: theme.textTheme.labelMedium!.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(UdsRadius.sm),
+            ),
+            child: Icon(
+              Icons.layers_outlined,
+              size: 20,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: UdsSpacing.md),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  total.toString(),
+                  style: theme.textTheme.headlineSmall!.copyWith(
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-              ),
-            ],
+                Text(
+                  'TOTAL CARDS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
