@@ -276,9 +276,7 @@ class _NameCardPageState extends State<NameCardPage> {
                         : _SelectedCardCanvas(
                             key: ValueKey(card.programId),
                             card: card,
-                            photoUrl: card.photoPath.trim().isEmpty
-                                ? null
-                                : widget.repository.photoUrl(card),
+                            photoUrl: widget.repository.photoUrl(card),
                             dateLabel: _dateLabel(card.dateOfBirth),
                             gender: _display(card.gender),
                             race: _display(card.race),

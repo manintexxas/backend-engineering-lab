@@ -495,22 +495,37 @@ class _MemberListState extends State<_MemberList> {
             ),
           )
         else
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: filtered.length,
-            separatorBuilder: (_, __) =>
-                Divider(height: 1, color: Theme.of(context).dividerColor),
-            itemBuilder: (context, index) {
-              final card = filtered[index];
-              return _MemberRow(
-                card: card,
-                photoUrl: widget.repository.photoUrl(card),
-                onSelect: () => widget.onSelect(card.programId),
-                onChange: () => widget.onChange(card),
-                onRenew: () => widget.onRenew(card),
-                onRecover: () => widget.onRecover(card),
-                onArchive: () => widget.onArchive(card),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 680;
+              final rowHeight = compact ? 104.0 : 64.0;
+              final visibleRows = filtered.length < 5 ? filtered.length : 5;
+              final listHeight = visibleRows == 0
+                  ? 0.0
+                  : rowHeight * visibleRows + visibleRows - 1;
+
+              return SizedBox(
+                height: listHeight,
+                child: ListView.separated(
+                  primary: false,
+                  shrinkWrap: false,
+                  physics: const ClampingScrollPhysics(),
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, __) =>
+                      Divider(height: 1, color: Theme.of(context).dividerColor),
+                  itemBuilder: (context, index) {
+                    final card = filtered[index];
+                    return _MemberRow(
+                      card: card,
+                      photoUrl: widget.repository.photoUrl(card),
+                      onSelect: () => widget.onSelect(card.programId),
+                      onChange: () => widget.onChange(card),
+                      onRenew: () => widget.onRenew(card),
+                      onRecover: () => widget.onRecover(card),
+                      onArchive: () => widget.onArchive(card),
+                    );
+                  },
+                ),
               );
             },
           ),
@@ -621,9 +636,20 @@ class _MemberRow extends StatelessWidget {
               Row(children: [
                 Expanded(child: identity),
                 const SizedBox(width: UdsSpacing.sm),
-                Text(state.label, style: theme.textTheme.labelSmall?.copyWith(
-                  color: color, fontWeight: FontWeight.w700,
-                )),
+                SizedBox(
+                  width: 96,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      state.label,
+                      textAlign: TextAlign.left,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
               ]),
               Align(alignment: Alignment.centerRight, child: actions),
             ],
@@ -632,9 +658,20 @@ class _MemberRow extends StatelessWidget {
         return Row(children: [
           Expanded(child: identity),
           const SizedBox(width: UdsSpacing.sm),
-          Text(state.label, style: theme.textTheme.labelSmall?.copyWith(
-            color: color, fontWeight: FontWeight.w700,
-          )),
+          SizedBox(
+            width: 96,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                state.label,
+                textAlign: TextAlign.left,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
           const SizedBox(width: UdsSpacing.sm),
           actions,
         ]);

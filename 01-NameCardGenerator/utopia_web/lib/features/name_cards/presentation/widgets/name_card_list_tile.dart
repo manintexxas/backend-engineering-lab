@@ -89,20 +89,27 @@ class NameCardListTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: UdsSpacing.sm),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: UdsSpacing.sm,
-                  vertical: UdsSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(UdsRadius.sm),
-                ),
-                child: Text(
-                  status.label,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w700,
+              SizedBox(
+                width: 96,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: UdsSpacing.sm,
+                      vertical: UdsSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(UdsRadius.sm),
+                    ),
+                    child: Text(
+                      status.label,
+                      textAlign: TextAlign.left,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: accent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
               ),
