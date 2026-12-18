@@ -420,30 +420,37 @@ class _RollingDigit extends StatelessWidget {
     return SizedBox(
       width: digitWidth,
       height: digitHeight,
-      child: ClipRect(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0, end: digit.toDouble()),
-          duration: duration,
-          curve: Curves.easeInOutCubic,
-          builder: (context, position, child) {
-            return Transform.translate(
-              offset: Offset(0, -position * digitHeight),
-              child: child,
-            );
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var value = 0; value <= 9; value++)
-                SizedBox(
-                  width: digitWidth,
-                  height: digitHeight,
-                  child: Center(
-                    child: Text(value.toString(), style: style),
-                  ),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0, end: digit.toDouble()),
+        duration: duration,
+        curve: Curves.easeInOutCubic,
+        builder: (context, position, child) {
+          return ClipRect(
+            child: Stack(
+              clipBehavior: Clip.hardEdge,
+              children: [
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: -position * digitHeight,
+                  child: child!,
                 ),
-            ],
-          ),
+              ],
+            ),
+          );
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var value = 0; value <= 9; value++)
+              SizedBox(
+                width: digitWidth,
+                height: digitHeight,
+                child: Center(
+                  child: Text(value.toString(), style: style),
+                ),
+              ),
+          ],
         ),
       ),
     );
