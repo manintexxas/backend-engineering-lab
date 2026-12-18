@@ -253,7 +253,7 @@ class _ListCardPageState extends State<ListCardPage> {
                       builder: (context, constraints) {
                         final compact = constraints.maxWidth < 680;
                         final rowHeight = compact ? 116.0 : 72.0;
-                        final listHeight = rowHeight * 5 + 4;
+                        final listHeight = rowHeight * 4 + 4;
 
                         if (filtered.isEmpty) {
                           return SizedBox(
