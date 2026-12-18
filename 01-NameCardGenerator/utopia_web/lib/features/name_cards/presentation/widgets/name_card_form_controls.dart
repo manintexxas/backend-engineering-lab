@@ -51,6 +51,7 @@ class NameCardFormPrimaryButton extends StatelessWidget {
 
 class NameCardPhotoField extends StatelessWidget {
   const NameCardPhotoField({
+    super.key,
     required this.bytes,
     required this.photoUrl,
     required this.filename,
@@ -142,6 +143,7 @@ class _PhotoFallback extends StatelessWidget {
 
 class NameCardChoiceGroup extends StatelessWidget {
   const NameCardChoiceGroup({
+    super.key,
     required this.label,
     required this.entries,
     required this.selectedValue,
@@ -184,6 +186,7 @@ class NameCardChoiceGroup extends StatelessWidget {
 
 class NameCardNumberWithUnit extends StatelessWidget {
   const NameCardNumberWithUnit({
+    super.key,
     required this.controller,
     required this.label,
     required this.unit,
@@ -223,6 +226,7 @@ class NameCardNumberWithUnit extends StatelessWidget {
 
 class NameCardBirthDateWheelPicker extends StatefulWidget {
   const NameCardBirthDateWheelPicker({
+    super.key,
     required this.initialDate,
     required this.onChanged,
   });

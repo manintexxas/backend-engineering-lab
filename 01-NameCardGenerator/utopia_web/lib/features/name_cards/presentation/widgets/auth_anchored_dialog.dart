@@ -51,7 +51,7 @@ class AuthAnchoredDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: EdgeInsets.all(compact ? UdsSpacing.lg : UdsSpacing.lg),
+              padding: const EdgeInsets.all(UdsSpacing.lg),
               child: compact
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
