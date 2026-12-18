@@ -631,7 +631,7 @@ class _CompositionPanel extends StatelessWidget {
                 ),
               ),
               Text(
-                '${total} cards',
+                'SHARE OF TOTAL',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontFeatures: const [FontFeature.tabularFigures()],
