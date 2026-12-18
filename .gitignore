@@ -34,3 +34,14 @@ coverage.html
 # Operating system
 .DS_Store
 Thumbs.db
+
+
+# Dart / Flutter generated files
+**/.dart_tool/
+**/.packages
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/build/
+
+# UDS package lockfile
+universal-design-system/packages/flutter/pubspec.lock
