@@ -98,19 +98,6 @@ class _NameCardEditorState extends State<NameCardEditor> {
     return date;
   }
 
-  int? get _age {
-    final birth = _parsedBirth;
-    if (birth == null) return null;
-    final now = DateTime.now();
-    if (birth.isAfter(DateTime(now.year, now.month, now.day))) return null;
-    var result = now.year - birth.year;
-    if (now.month < birth.month ||
-        (now.month == birth.month && now.day < birth.day)) {
-      result--;
-    }
-    return result;
-  }
-
   int? get _heightCm => int.tryParse(_height.text.trim());
 
   double? get _weightKg => double.tryParse(_weight.text.trim());

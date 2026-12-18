@@ -103,10 +103,6 @@ class NameCardDisplay extends StatelessWidget {
                         letterSpacing: 0.5,
                       ),
                     ),
-                    const SizedBox(height: UdsSpacing.sm),
-                    _InlineTag(label: gender),
-                    const SizedBox(height: UdsSpacing.xs),
-                    _InlineTag(label: race),
                   ],
                 ),
               ),
@@ -211,36 +207,6 @@ class _SquarePhoto extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-      ),
-    );
-  }
-}
-
-class _InlineTag extends StatelessWidget {
-  const _InlineTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: UdsSpacing.sm,
-        vertical: UdsSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(UdsRadius.sm),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.primary,
-          fontWeight: FontWeight.w600,
-        ),
       ),
     );
   }
