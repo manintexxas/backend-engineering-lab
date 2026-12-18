@@ -1,0 +1,1 @@
+ALTER TABLE name_cards ADD COLUMN date_of_birth DATE;
