@@ -40,6 +40,7 @@ class _NameCardEditorState extends State<NameCardEditor> {
   Uint8List? _photoBytes;
   String? _photoName;
   String _photoPath = '';
+  bool _photoRemoved = false;
   bool _birthPickerOpen = false;
   bool _saving = false;
 
@@ -53,7 +54,7 @@ class _NameCardEditorState extends State<NameCardEditor> {
   static const _genders = <(String, String)>[
     ('MALE', 'Male'),
     ('FEMALE', 'Female'),
-    ('PREFER NOT TO SAY', 'Prefer not to say'),
+    ('PREFER NOT TO SAY', 'Not specified'),
   ];
   static const _races = <(String, String)>[
     ('HUMAN', 'Human'),
@@ -61,7 +62,7 @@ class _NameCardEditorState extends State<NameCardEditor> {
     ('ORC', 'Orc'),
     ('DRAGON', 'Dragon'),
     ('WITCH', 'Witch'),
-    ('PREFER NOT TO SAY', 'Prefer not to say'),
+    ('PREFER NOT TO SAY', 'Not specified'),
   ];
 
   @override
@@ -147,6 +148,7 @@ class _NameCardEditorState extends State<NameCardEditor> {
       setState(() {
         _photoBytes = Uint8List.view(result);
         _photoName = file.name;
+        _photoRemoved = false;
       });
     } else {
       _message('Could not read the selected image.');
@@ -158,6 +160,7 @@ class _NameCardEditorState extends State<NameCardEditor> {
       _photoBytes = null;
       _photoName = null;
       _photoPath = '';
+      _photoRemoved = true;
     });
   }
 
@@ -257,7 +260,9 @@ class _NameCardEditorState extends State<NameCardEditor> {
         children: [
           _PhotoField(
             bytes: _photoBytes,
-            photoUrl: _photoBytes == null ? originalPhotoUrl : null,
+            photoUrl: _photoBytes == null && !_photoRemoved
+                ? originalPhotoUrl
+                : null,
             filename: _photoName,
             onPick: _pickPhoto,
             onRemove: _removePhoto,
