@@ -49,3 +49,15 @@ func TestNameCardRecoveryWindow(t *testing.T) {
 		t.Fatal("card must not be recoverable at or after the deadline")
 	}
 }
+
+func TestRestoredCardIsRenewed(t *testing.T) {
+	now := time.Date(2026, time.January, 20, 0, 0, 0, 0, time.UTC)
+	card := &NameCard{
+		ExpiresAt:    now.Add(7 * 24 * time.Hour),
+		RenewalCount: 1,
+	}
+
+	if got := card.StateAtTime(now); got != StateRenewed {
+		t.Fatalf("restored card state = %q, want %q", got, StateRenewed)
+	}
+}

@@ -43,6 +43,13 @@ class _FloatingWorkspaceState extends State<FloatingWorkspace> {
   static const _nameCardIndex = 2;
   static const _createIndex = 3;
 
+  void _selectPage(int index) {
+    setState(() {
+      _selectedIndex = index;
+      if (index != _nameCardIndex) _selectedProgramId = null;
+    });
+  }
+
   void _openCard(String programId) {
     setState(() {
       _selectedProgramId = programId;
@@ -54,6 +61,10 @@ class _FloatingWorkspaceState extends State<FloatingWorkspace> {
     setState(() => _selectedIndex = _createIndex);
   }
 
+  void _refreshPages() {
+    setState(() => _pageVersion++);
+  }
+
   void _onCreated(String programId) {
     setState(() {
       _pageVersion++;
@@ -62,12 +73,13 @@ class _FloatingWorkspaceState extends State<FloatingWorkspace> {
     });
   }
 
-  List<Widget> _buildPages() {
+  List<Widget> _buildPages({required bool isDesktopLayout}) {
     return [
       OverviewPage(
         key: ValueKey('overview-$_pageVersion'),
         repository: widget.repository,
-        onCreate: _openCreate,
+        onDataChanged: _refreshPages,
+        isDesktopLayout: isDesktopLayout,
       ),
       ListCardPage(
         key: ValueKey('list-card-$_pageVersion'),
@@ -96,81 +108,100 @@ class _FloatingWorkspaceState extends State<FloatingWorkspace> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    return LayoutBuilder(
+      builder: (context, viewport) {
+        final compact = viewport.maxWidth < 1024;
 
-    return Scaffold(
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 760;
-          final outerPadding = compact ? 12.0 : UdsSpacing.xl;
-
-          return Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: widget.isDarkMode
-                    ? const [Color(0xFF101719), Color(0xFF202B2E)]
-                    : const [Color(0xFFE8ECEE), Color(0xFFF7F7F9)],
-              ),
-            ),
-            child: Center(
-              child: Padding(
-                padding: EdgeInsets.all(outerPadding),
-                child: Container(
-                  constraints: const BoxConstraints(maxWidth: 1440),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(
-                      compact ? UdsRadius.md : UdsRadius.lg,
+        return Scaffold(
+          drawer: compact
+              ? Drawer(
+                  child: SafeArea(
+                    child: ExpandableSidebar(
+                      selectedIndex: _selectedIndex,
+                      compact: false,
+                      onSelect: (index) {
+                        _selectPage(index);
+                        Navigator.of(context).pop();
+                      },
                     ),
-                    border: Border.all(color: theme.dividerColor),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
-                        blurRadius: 28,
-                        offset: const Offset(0, 12),
-                      ),
-                    ],
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Row(
-                    children: [
-                      ExpandableSidebar(
-                        selectedIndex: _selectedIndex,
-                        onSelect: (index) {
-                          setState(() {
-                            _selectedIndex = index;
-                            if (index != _nameCardIndex) _selectedProgramId = null;
-                          });
-                        },
-                        compact: compact,
-                      ),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            _TopBar(
-                              title: _pages[_selectedIndex],
-                              onToggleTheme: widget.onToggleTheme,
-                              isDarkMode: widget.isDarkMode,
-                            ),
-                            Expanded(
-                              child: IndexedStack(
-                                index: _selectedIndex,
-                                children: _buildPages(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                )
+              : null,
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              final outerPadding =
+                  compact ? 12.0 : UdsSpacing.xl;
+
+              return Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: widget.isDarkMode
+                        ? const [Color(0xFF101719), Color(0xFF202B2E)]
+                        : const [Color(0xFFE8ECEE), Color(0xFFF7F7F9)],
                   ),
                 ),
-              ),
-            ),
-          );
-        },
-      ),
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(outerPadding),
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 1440),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        borderRadius: BorderRadius.circular(
+                          compact ? UdsRadius.md : UdsRadius.lg,
+                        ),
+                        border: Border.all(
+                          color: Theme.of(context).dividerColor,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 28,
+                            offset: const Offset(0, 12),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Row(
+                        children: [
+                          if (!compact)
+                            ExpandableSidebar(
+                              selectedIndex: _selectedIndex,
+                              compact: false,
+                              onSelect: _selectPage,
+                            ),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                _TopBar(
+                                  title: _pages[_selectedIndex],
+                                  onToggleTheme: widget.onToggleTheme,
+                                  isDarkMode: widget.isDarkMode,
+                                  showMenu: compact,
+                                ),
+                                Expanded(
+                                  child: IndexedStack(
+                                    index: _selectedIndex,
+                                    children: _buildPages(
+                                      isDesktopLayout: !compact,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
@@ -180,21 +211,33 @@ class _TopBar extends StatelessWidget {
     required this.title,
     required this.onToggleTheme,
     required this.isDarkMode,
+    required this.showMenu,
   });
 
   final String title;
   final VoidCallback onToggleTheme;
   final bool isDarkMode;
+  final bool showMenu;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Container(
-      height: 68,
+      height: 56,
       padding: const EdgeInsets.symmetric(horizontal: UdsSpacing.lg),
       child: Row(
         children: [
+          if (showMenu) ...[
+            Builder(
+              builder: (menuContext) => IconButton(
+                tooltip: 'Open navigation',
+                onPressed: () => Scaffold.of(menuContext).openDrawer(),
+                icon: const Icon(Icons.menu_rounded),
+              ),
+            ),
+            const SizedBox(width: UdsSpacing.xs),
+          ],
           Text(
             title,
             style: theme.textTheme.titleMedium?.copyWith(

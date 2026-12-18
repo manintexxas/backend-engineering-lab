@@ -176,7 +176,11 @@ func (r *Repository) Archive(ctx context.Context, id service.ProgramID) (*servic
 }
 
 func (r *Repository) Recover(ctx context.Context, id service.ProgramID) (*service.NameCard, error) {
-	query := `UPDATE name_cards SET deleted_at = NULL
+	query := `UPDATE name_cards SET
+		deleted_at = NULL,
+		expires_at = CURRENT_TIMESTAMP + INTERVAL '7 days',
+		renewal_count = renewal_count + 1,
+		last_renewed_at = CURRENT_TIMESTAMP
 		WHERE program_id = $1 AND deleted_at IS NOT NULL
 		AND CURRENT_TIMESTAMP < deleted_at + INTERVAL '7 days'
 		AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'

@@ -4,24 +4,24 @@ import 'package:universal_design_system/uds.dart';
 class AppTheme {
   static ThemeData get light => _build(
         brightness: Brightness.light,
-        primary: UdsColors.lightAction,
-        scaffold: UdsColors.lightCanvas,
-        surface: UdsColors.lightSurface,
-        text: UdsColors.lightTextPrimary,
-        secondaryText: UdsColors.lightTextSecondary,
-        border: UdsColors.lightBorder,
-        elevated: UdsColors.lightElevated,
+        primary: const Color(0xFF0F5C5E),
+        scaffold: const Color(0xFFF5F7F7),
+        surface: const Color(0xFFFFFFFF),
+        text: const Color(0xFF11181C),
+        secondaryText: const Color(0xFF64748B),
+        border: const Color(0xFFE2E8E8),
+        elevated: const Color(0xFFF8FAFA),
       );
 
   static ThemeData get dark => _build(
         brightness: Brightness.dark,
-        primary: UdsColors.darkAction,
-        scaffold: UdsColors.darkCanvas,
-        surface: UdsColors.darkSurface,
-        text: UdsColors.darkTextPrimary,
-        secondaryText: UdsColors.darkTextSecondary,
-        border: UdsColors.darkBorder,
-        elevated: UdsColors.darkElevated,
+        primary: const Color(0xFF2DD4BF),
+        scaffold: const Color(0xFF090D0E),
+        surface: const Color(0xFF101517),
+        text: const Color(0xFFF1F5F9),
+        secondaryText: const Color(0xFF94A3B8),
+        border: const Color(0xFF1E292B),
+        elevated: const Color(0xFF151D20),
       );
 
   static ThemeData _build({
@@ -43,21 +43,40 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: 'Inter',
+      fontFamilyFallback: const [
+        '-apple-system',
+        'BlinkMacSystemFont',
+        'Segoe UI',
+        'Arial',
+      ],
       colorScheme: scheme.copyWith(
         primary: primary,
         onPrimary: brightness == Brightness.light
             ? Colors.white
             : const Color(0xFF102B2B),
         secondary: brightness == Brightness.light
-            ? UdsColors.burntCopper
-            : const Color(0xFFD99A78),
+            ? const Color(0xFF0F5C5E)
+            : const Color(0xFF2DD4BF),
         surface: surface,
+        onSurface: text,
+        onSurfaceVariant: secondaryText,
         outlineVariant: border,
       ),
       scaffoldBackgroundColor: scaffold,
       cardColor: surface,
       dividerColor: border,
-      textTheme: ThemeData(brightness: brightness).textTheme.apply(
+      textTheme: ThemeData(
+        brightness: brightness,
+        fontFamily: 'Inter',
+        fontFamilyFallback: const [
+          '-apple-system',
+          'BlinkMacSystemFont',
+          'Segoe UI',
+          'Arial',
+        ],
+      ).textTheme.apply(
+            fontFamily: 'Inter',
             bodyColor: text,
             displayColor: text,
           ),
@@ -119,7 +138,7 @@ class _UtopiaThemeExtras extends ThemeExtension<_UtopiaThemeExtras> {
 
   @override
   _UtopiaThemeExtras lerp(
-    covariant ThemeExtension<_UtopiaThemeExtras>? other,
+    covariant _UtopiaThemeExtras? other,
     double t,
   ) {
     if (other is! _UtopiaThemeExtras) return this;
