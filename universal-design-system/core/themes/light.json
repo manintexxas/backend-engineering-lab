@@ -1,0 +1,50 @@
+{
+  "mode": "light",
+  "color": {
+    "bg": {
+      "canvas": "#F5F5F7",
+      "surface": "#FFFFFF",
+      "elevated": "#F9F9FB",
+      "inverse": "#303438"
+    },
+    "text": {
+      "primary": "#171B1F",
+      "secondary": "#535C63",
+      "muted": "#6F787F",
+      "disabled": "#929BA2",
+      "onAction": "#FFFFFF",
+      "inverse": "#F5F5F7"
+    },
+    "border": {
+      "subtle": "#E5E7EB",
+      "default": "#D5D9DC",
+      "strong": "#929BA2"
+    },
+    "brand": {
+      "primary": "#164A4A",
+      "primaryHover": "#103D3D",
+      "primarySubtle": "#E5EEEE",
+      "neutral": "#303438",
+      "neutralSubtle": "#ECEEEF",
+      "accent": "#B56843",
+      "accentSubtle": "#F6EAE4"
+    },
+    "action": {
+      "primary": "#164A4A",
+      "primaryHover": "#103D3D",
+      "secondary": "#303438",
+      "accent": "#B56843"
+    },
+    "status": {
+      "success": "#15803D",
+      "successSurface": "#EAF5ED",
+      "warning": "#A85B08",
+      "warningSurface": "#FFF4E5",
+      "danger": "#B91C1C",
+      "dangerSurface": "#FDECEC",
+      "info": "#1D4ED8",
+      "infoSurface": "#EAF0FF"
+    },
+    "focus": "#164A4A"
+  }
+}

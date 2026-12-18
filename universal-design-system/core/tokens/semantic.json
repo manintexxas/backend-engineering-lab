@@ -1,0 +1,12 @@
+{
+  "description": "Semantic token contract. Concrete values are defined per theme in core/themes.",
+  "color": [
+    "bg.canvas", "bg.surface", "bg.elevated",
+    "text.primary", "text.secondary", "text.muted", "text.disabled",
+    "border.subtle", "border.default", "border.strong",
+    "brand.primary", "brand.neutral", "brand.accent",
+    "action.primary", "action.secondary", "action.accent",
+    "status.success", "status.warning", "status.danger", "status.info",
+    "focus"
+  ]
+}

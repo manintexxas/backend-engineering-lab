@@ -1,0 +1,9 @@
+{
+  "name": "@universal-design-system/react",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Framework-level token exports for Universal Design System",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts"
+}

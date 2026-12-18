@@ -1,0 +1,71 @@
+{
+  "version": "1.0.0",
+  "color": {
+    "brand": {
+      "petrolTeal": "#164A4A",
+      "graphite": "#303438",
+      "burntCopper": "#B56843"
+    },
+    "neutral": {
+      "white": "#FFFFFF",
+      "gray50": "#F5F5F7",
+      "gray100": "#E8EAEC",
+      "gray200": "#D5D9DC",
+      "gray300": "#B9C0C5",
+      "gray400": "#929BA2",
+      "gray500": "#6F787F",
+      "gray600": "#535C63",
+      "gray700": "#3E464C",
+      "gray800": "#262C31",
+      "gray900": "#171B1F",
+      "black": "#0B0C0E"
+    },
+    "status": {
+      "success": "#16A34A",
+      "warning": "#D97706",
+      "danger": "#DC2626",
+      "info": "#2563EB"
+    }
+  },
+  "spacing": {
+    "0": 0,
+    "xs": 4,
+    "sm": 8,
+    "md": 16,
+    "lg": 24,
+    "xl": 32,
+    "2xl": 48,
+    "3xl": 64
+  },
+  "radius": {
+    "none": 0,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "pill": 9999
+  },
+  "border": {
+    "hairline": 1,
+    "regular": 1.5,
+    "strong": 2
+  },
+  "shadow": {
+    "none": "none",
+    "subtle": "0 1px 2px rgba(0, 0, 0, 0.05)",
+    "raised": "0 4px 12px rgba(0, 0, 0, 0.08)"
+  },
+  "typography": {
+    "titleLg": {"size": 24, "lineHeight": 32, "weight": 600},
+    "titleMd": {"size": 18, "lineHeight": 24, "weight": 600},
+    "bodyMd": {"size": 15, "lineHeight": 22, "weight": 400},
+    "bodySm": {"size": 13, "lineHeight": 18, "weight": 400},
+    "labelXs": {"size": 11, "lineHeight": 16, "weight": 500},
+    "monoSm": {"size": 13, "lineHeight": 18, "weight": 400}
+  },
+  "motion": {
+    "fast": {"durationMs": 120, "easing": "cubic-bezier(0.2, 0, 0, 1)"},
+    "normal": {"durationMs": 220, "easing": "cubic-bezier(0.25, 0.1, 0.25, 1)"},
+    "slow": {"durationMs": 320, "easing": "cubic-bezier(0.22, 1, 0.36, 1)"}
+  }
+}
