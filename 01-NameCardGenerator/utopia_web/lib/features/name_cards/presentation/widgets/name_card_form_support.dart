@@ -192,22 +192,31 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
     );
   }
 
-  Widget get nameField => TextFormField(
-        controller: nameController,
-        maxLength: 50,
-        decoration: const InputDecoration(
-          labelText: 'Name *',
-          hintText: 'e.g. Jane Doe',
-          counterText: '',
-          isDense: true,
-          contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        ),
-        validator: (value) {
-          final text = value?.trim() ?? '';
-          return text.length < 2 || text.length > 50
-              ? 'Name must contain 2 to 50 characters.'
-              : null;
-        },
+  Widget get nameField => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const NameCardFormLabel(label: 'Name *'),
+          const SizedBox(height: UdsSpacing.xs),
+          TextFormField(
+            controller: nameController,
+            maxLength: 50,
+            decoration: const InputDecoration(
+              hintText: 'e.g. Jane Doe',
+              counterText: '',
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+            ),
+            validator: (value) {
+              final text = value?.trim() ?? '';
+              return text.length < 2 || text.length > 50
+                  ? 'Name must contain 2 to 50 characters.'
+                  : null;
+            },
+          ),
+        ],
       );
 
   Widget get birthField {
@@ -223,12 +232,13 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
       builder: (field) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const NameCardFormLabel(label: 'Date of birth *'),
+          const SizedBox(height: UdsSpacing.xs),
           InkWell(
             borderRadius: BorderRadius.circular(UdsRadius.sm),
             onTap: () => setState(() => birthPickerOpen = !birthPickerOpen),
             child: InputDecorator(
               decoration: InputDecoration(
-                labelText: 'Date of birth *',
                 suffixIcon: Icon(
                   birthPickerOpen
                       ? Icons.keyboard_arrow_up
@@ -304,18 +314,27 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
         integerOnly: false,
       );
 
-  Widget get quoteField => TextFormField(
-        controller: quoteController,
-        minLines: 1,
-        maxLines: 2,
-        maxLength: 240,
-        decoration: const InputDecoration(
-          labelText: 'Quote',
-          hintText: 'A line that represents this member',
-          counterText: '',
-          isDense: true,
-          contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        ),
+  Widget get quoteField => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const NameCardFormLabel(label: 'Quote'),
+          const SizedBox(height: UdsSpacing.xs),
+          TextFormField(
+            controller: quoteController,
+            minLines: 1,
+            maxLines: 2,
+            maxLength: 240,
+            decoration: const InputDecoration(
+              hintText: 'A line that represents this member',
+              counterText: '',
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+            ),
+          ),
+        ],
       );
 
   Future<void> submit() async {

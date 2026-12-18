@@ -57,9 +57,14 @@ class _ChangeNameCardFormState extends NameCardFormState<ChangeNameCardForm> {
             gap,
             genderField,
             gap,
-            heightField,
-            gap,
-            weightField,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: heightField),
+                const SizedBox(width: UdsSpacing.sm),
+                Expanded(child: weightField),
+              ],
+            ),
             gap,
             raceField,
             gap,

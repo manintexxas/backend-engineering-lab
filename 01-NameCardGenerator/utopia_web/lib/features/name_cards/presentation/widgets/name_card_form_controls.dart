@@ -141,6 +141,22 @@ class _PhotoFallback extends StatelessWidget {
       );
 }
 
+class NameCardFormLabel extends StatelessWidget {
+  const NameCardFormLabel({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+    );
+  }
+}
+
 class NameCardChoiceGroup extends StatelessWidget {
   const NameCardChoiceGroup({
     super.key,
@@ -161,10 +177,8 @@ class NameCardChoiceGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: theme.textTheme.labelMedium?.copyWith(
-          fontWeight: FontWeight.w700,
-        )),
-        const SizedBox(height: 2),
+        NameCardFormLabel(label: label),
+        const SizedBox(height: UdsSpacing.xs),
         Wrap(
           spacing: UdsSpacing.xs,
           runSpacing: UdsSpacing.xs,
@@ -202,24 +216,33 @@ class NameCardNumberWithUnit extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
-      controller: controller,
-      keyboardType: integerOnly
-          ? TextInputType.number
-          : const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(
-          integerOnly ? RegExp(r'[0-9]') : RegExp(r'[0-9.]'),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NameCardFormLabel(label: label),
+        const SizedBox(height: UdsSpacing.xs),
+        TextFormField(
+          controller: controller,
+          keyboardType: integerOnly
+              ? TextInputType.number
+              : const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(
+              integerOnly ? RegExp(r'[0-9]') : RegExp(r'[0-9.]'),
+            ),
+          ],
+          validator: validator,
+          decoration: InputDecoration(
+            hintText: 'Enter value',
+            suffixText: unit,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
+          ),
         ),
       ],
-      validator: validator,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: 'Enter value',
-        suffixText: unit,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      ),
     );
   }
 }
