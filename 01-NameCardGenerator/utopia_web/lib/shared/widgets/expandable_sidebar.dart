@@ -31,6 +31,8 @@ class _ExpandableSidebarState extends State<ExpandableSidebar> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         // Prevent expanded content from rendering in narrow spaces.
