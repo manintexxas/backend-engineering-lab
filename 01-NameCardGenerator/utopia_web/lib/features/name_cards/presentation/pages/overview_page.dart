@@ -54,6 +54,7 @@ class _OverviewPageState extends State<OverviewPage> {
   Future<void> _edit(NameCard card) async {
     final value = await showAuthAnchoredDialog<NameCard>(
       context: context,
+      maxWidth: 560,
       child: EditNameCardDialog(card: card, repository: widget.repository),
     );
     if (value != null && mounted) {
@@ -87,20 +88,27 @@ class _OverviewPageState extends State<OverviewPage> {
   Future<void> _archive(NameCard card) async {
     final confirmed = await showAuthAnchoredDialog<bool>(
       context: context,
+      maxWidth: 390,
       child: AuthAnchoredDialog(
+        compact: true,
         icon: Icons.archive_outlined,
         title: 'Move to archive?',
         description: card.name +
             ' will be recoverable for 7 days, subject to its expiry window.',
         child: const SizedBox.shrink(),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Confirm'),
+          const SizedBox(width: UdsSpacing.sm),
+          Expanded(
+            child: FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Confirm'),
+            ),
           ),
         ],
       ),

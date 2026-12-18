@@ -276,6 +276,9 @@ class _NameCardPageState extends State<NameCardPage> {
                         : _SelectedCardCanvas(
                             key: ValueKey(card.programId),
                             card: card,
+                            photoUrl: card.photoPath.trim().isEmpty
+                                ? null
+                                : widget.repository.photoUrl(card),
                             dateLabel: _dateLabel(card.dateOfBirth),
                             gender: _display(card.gender),
                             race: _display(card.race),
@@ -329,6 +332,7 @@ class _SelectedCardCanvas extends StatelessWidget {
   const _SelectedCardCanvas({
     super.key,
     required this.card,
+    required this.photoUrl,
     required this.dateLabel,
     required this.gender,
     required this.race,
@@ -336,6 +340,7 @@ class _SelectedCardCanvas extends StatelessWidget {
   });
 
   final NameCard card;
+  final String? photoUrl;
   final String dateLabel;
   final String gender;
   final String race;
@@ -360,6 +365,7 @@ class _SelectedCardCanvas extends StatelessWidget {
                 race: race,
                 address: address,
                 quote: card.quote,
+                photoUrl: photoUrl,
                 heightCm: card.heightCm,
                 weightKg: card.weightKg,
               ),

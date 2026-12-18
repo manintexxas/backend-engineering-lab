@@ -10,6 +10,7 @@ class AuthAnchoredDialog extends StatelessWidget {
     required this.child,
     this.actions,
     this.extra,
+    this.compact = false,
   });
 
   final IconData icon;
@@ -18,6 +19,20 @@ class AuthAnchoredDialog extends StatelessWidget {
   final Widget child;
   final List<Widget>? actions;
   final Widget? extra;
+  final bool compact;
+
+  Widget _icon(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(UdsRadius.md),
+      ),
+      child: Icon(icon, color: theme.colorScheme.primary),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,63 +51,76 @@ class AuthAnchoredDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                UdsSpacing.lg,
-                UdsSpacing.md,
-                UdsSpacing.lg,
-                UdsSpacing.md,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Align(
-                    alignment: Alignment.topRight,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(UdsRadius.md),
-                      ),
-                      child: Icon(icon, color: theme.colorScheme.primary),
+              padding: EdgeInsets.all(compact ? UdsSpacing.lg : UdsSpacing.lg),
+              child: compact
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _icon(context),
+                        const SizedBox(height: UdsSpacing.md),
+                        Text(
+                          title,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: UdsSpacing.xs),
+                        Text(
+                          description,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Align(
+                          alignment: Alignment.topRight,
+                          child: _icon(context),
+                        ),
+                        const SizedBox(height: UdsSpacing.xs),
+                        Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: UdsSpacing.xs),
+                        Text(
+                          description,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: UdsSpacing.xs),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: UdsSpacing.xs),
-                  Text(
-                    description,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
             ),
-            Divider(height: 1, color: theme.dividerColor),
-            Padding(
-              padding: const EdgeInsets.all(UdsSpacing.lg),
-              child: child,
-            ),
-            if (extra != null) extra!,
-            if (actions != null && actions!.isNotEmpty) ...[
+            if (!compact) ...[
               Divider(height: 1, color: theme.dividerColor),
               Padding(
-                padding: const EdgeInsets.all(UdsSpacing.md),
+                padding: const EdgeInsets.all(UdsSpacing.lg),
+                child: child,
+              ),
+              if (extra != null) extra!,
+            ],
+            if (actions != null && actions!.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  UdsSpacing.lg,
+                  compact ? 0 : UdsSpacing.sm,
+                  UdsSpacing.lg,
+                  UdsSpacing.lg,
+                ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
                   children: actions!,
                 ),
               ),
-            ],
           ],
         ),
       ),
@@ -103,6 +131,7 @@ class AuthAnchoredDialog extends StatelessWidget {
 Future<T?> showAuthAnchoredDialog<T>({
   required BuildContext context,
   required Widget child,
+  double maxWidth = 600,
   bool barrierDismissible = true,
 }) {
   return showGeneralDialog<T>(
@@ -115,17 +144,22 @@ Future<T?> showAuthAnchoredDialog<T>({
       return SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final maxHeight = constraints.maxHeight - 40;
-            final width = constraints.maxWidth < 940
+            final width = constraints.maxWidth - 32 < maxWidth
                 ? constraints.maxWidth - 32
-                : 900.0;
+                : maxWidth;
+            final height = constraints.maxHeight - 40;
             return Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxWidth: width,
-                  maxHeight: maxHeight,
+                  maxHeight: height,
                 ),
-                child: SingleChildScrollView(child: child),
+                child: SingleChildScrollView(
+                  child: SizedBox(
+                    width: width,
+                    child: child,
+                  ),
+                ),
               ),
             );
           },

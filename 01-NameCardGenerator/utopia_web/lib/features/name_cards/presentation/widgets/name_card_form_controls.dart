@@ -5,6 +5,50 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:universal_design_system/uds.dart';
 
+class NameCardFormPrimaryButton extends StatelessWidget {
+  const NameCardFormPrimaryButton({
+    super.key,
+    required this.label,
+    required this.loadingLabel,
+    required this.loading,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String label;
+  final String loadingLabel;
+  final bool loading;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: loading ? null : onPressed,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+          padding: const EdgeInsets.symmetric(horizontal: UdsSpacing.md),
+          textStyle: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.2,
+          ),
+        ),
+        icon: loading
+            ? const SizedBox(
+                width: 17,
+                height: 17,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Icon(icon, size: 19),
+        label: Text(loading ? loadingLabel : label),
+      ),
+    );
+  }
+}
+
 class NameCardPhotoField extends StatelessWidget {
   const NameCardPhotoField({
     required this.bytes,

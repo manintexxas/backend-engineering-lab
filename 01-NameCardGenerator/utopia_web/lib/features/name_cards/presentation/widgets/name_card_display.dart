@@ -12,6 +12,7 @@ class NameCardDisplay extends StatefulWidget {
     required this.race,
     required this.address,
     required this.quote,
+    this.photoUrl,
     this.heightCm,
     this.weightKg,
   });
@@ -24,6 +25,7 @@ class NameCardDisplay extends StatefulWidget {
   final String race;
   final String? address;
   final String quote;
+  final String? photoUrl;
   final int? heightCm;
   final double? weightKg;
 
@@ -131,26 +133,43 @@ class _NameCardDisplayState extends State<NameCardDisplay> {
               ),
             ],
           ),
-          const Spacer(),
-          Text(
-            widget.name.trim().isEmpty ? 'Your name' : widget.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+          const SizedBox(height: UdsSpacing.sm),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _CardPhoto(photoUrl: widget.photoUrl),
+                const SizedBox(width: UdsSpacing.md),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.name.trim().isEmpty ? 'Your name' : widget.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: UdsSpacing.sm),
+                      Wrap(
+                        spacing: UdsSpacing.sm,
+                        runSpacing: UdsSpacing.xs,
+                        children: [
+                          _DetailTag(label: widget.gender),
+                          _DetailTag(label: widget.race),
+                          if (widget.age != null)
+                            _DetailTag(label: 'Age ${widget.age}'),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: UdsSpacing.sm),
-          Wrap(
-            spacing: UdsSpacing.sm,
-            runSpacing: UdsSpacing.xs,
-            children: [
-              _DetailTag(label: widget.gender),
-              _DetailTag(label: widget.race),
-              if (widget.age != null) _DetailTag(label: 'Age ${widget.age}'),
-            ],
-          ),
-          const Spacer(),
           Divider(color: theme.dividerColor),
           Row(
             children: [
@@ -279,6 +298,44 @@ class _NameCardDisplayState extends State<NameCardDisplay> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CardPhoto extends StatelessWidget {
+  const _CardPhoto({required this.photoUrl});
+
+  final String? photoUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(UdsRadius.md),
+      child: Container(
+        width: 88,
+        height: 112,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          border: Border.all(color: theme.dividerColor),
+          borderRadius: BorderRadius.circular(UdsRadius.md),
+        ),
+        child: photoUrl == null || photoUrl!.isEmpty
+            ? Icon(
+                Icons.person_outline_rounded,
+                size: 38,
+                color: theme.colorScheme.onSurfaceVariant,
+              )
+            : Image.network(
+                photoUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Icon(
+                  Icons.person_outline_rounded,
+                  size: 38,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
       ),
     );
   }

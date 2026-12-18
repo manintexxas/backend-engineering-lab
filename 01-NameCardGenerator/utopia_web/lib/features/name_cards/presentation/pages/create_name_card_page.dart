@@ -48,9 +48,9 @@ class CreateNameCardPage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              NameCardEditor(
+              CreateNameCardForm(
                 repository: repository,
-                onSaved: (NameCard card) {
+                onCreated: (NameCard card) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Name card created successfully.'),
