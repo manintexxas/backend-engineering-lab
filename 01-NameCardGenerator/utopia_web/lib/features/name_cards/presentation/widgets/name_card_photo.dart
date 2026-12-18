@@ -57,8 +57,13 @@ class NameCardPhotoView extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(radius),
-        border: bordered ? Border.all(color: theme.dividerColor) : null,
       ),
+      foregroundDecoration: bordered
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(color: theme.dividerColor),
+            )
+          : null,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: SizedBox.expand(

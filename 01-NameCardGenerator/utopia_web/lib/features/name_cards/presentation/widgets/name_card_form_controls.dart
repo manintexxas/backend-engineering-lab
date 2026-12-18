@@ -69,6 +69,7 @@ class NameCardPhotoField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final hasPhoto = bytes != null || (photoUrl != null && photoUrl!.isNotEmpty);
     return Row(
       children: [

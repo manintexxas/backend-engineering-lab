@@ -450,7 +450,7 @@ class _MemberListState extends State<_MemberList> {
                 const SizedBox(height: UdsSpacing.sm),
                 Text(widget.cards.isEmpty
                     ? 'No members yet.'
-                    : 'No members match this search.'),
+                    : 'No members match these filters.'),
                 if (widget.cards.isEmpty)
                   TextButton.icon(
                     onPressed: widget.onCreate,
