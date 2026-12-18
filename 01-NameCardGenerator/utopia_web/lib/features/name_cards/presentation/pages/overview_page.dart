@@ -367,91 +367,42 @@ class _RollingText extends StatelessWidget {
   const _RollingText({
     required this.value,
     required this.style,
-    this.duration = const Duration(milliseconds: 1800),
+    this.duration = const Duration(milliseconds: 600),
   });
 
   final String value;
   final TextStyle style;
   final Duration duration;
 
-  Widget _character(String character, int index) {
-    final digit = int.tryParse(character);
-    if (digit == null) return Text(character, style: style);
-
-    return _RollingDigit(
-      key: ValueKey('rolling-digit-$index-${value.length}'),
-      digit: digit,
-      style: style,
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
       duration: duration,
-    );
-  }
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final slide = Tween<Offset>(
+          begin: const Offset(0, 0.12),
+          end: Offset.zero,
+        ).animate(
+          CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          ),
+        );
 
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        for (var index = 0; index < value.length; index++)
-          _character(value[index], index),
-      ],
-    );
-  }
-}
-
-class _RollingDigit extends StatelessWidget {
-  const _RollingDigit({
-    super.key,
-    required this.digit,
-    required this.style,
-    required this.duration,
-  });
-
-  final int digit;
-  final TextStyle style;
-  final Duration duration;
-
-  @override
-  Widget build(BuildContext context) {
-    final fontSize = style.fontSize ?? 18;
-    final digitHeight = fontSize * 1.28;
-    final digitWidth = fontSize * 0.68;
-
-    return SizedBox(
-      width: digitWidth,
-      height: digitHeight,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: 0, end: digit.toDouble()),
-        duration: duration,
-        curve: Curves.easeInOutCubic,
-        builder: (context, position, child) {
-          return ClipRect(
-            child: Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: -position * digitHeight,
-                  child: child!,
-                ),
-              ],
-            ),
-          );
-        },
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var value = 0; value <= 9; value++)
-              SizedBox(
-                width: digitWidth,
-                height: digitHeight,
-                child: Center(
-                  child: Text(value.toString(), style: style),
-                ),
-              ),
-          ],
-        ),
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: slide,
+            child: child,
+          ),
+        );
+      },
+      child: Text(
+        value,
+        key: ValueKey(value),
+        style: style,
       ),
     );
   }
