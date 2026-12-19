@@ -41,11 +41,13 @@ Eksperimen ini tidak meminta penambahan fitur, perubahan database, atau refactor
         |
         | HTTP request
         v
-    Router
+    DevelopmentCORS (hanya saat APP_ENV development)
         |
+        | next.ServeHTTP untuk request yang diteruskan
         v
-    DevelopmentCORS (hanya saat development sesuai wiring aktual)
+    ServeMux Router
         |
+        | POST /name-cards
         v
     NameCardHandler.Create
         |
@@ -57,6 +59,9 @@ Eksperimen ini tidak meminta penambahan fitur, perubahan database, atau refactor
         |
         v
     name_cards table
+
+    Catatan: OPTIONS preflight yang diizinkan dapat dijawab langsung
+    oleh DevelopmentCORS dan tidak diteruskan ke router/handler.
 
 Periksa urutan aktual dari wiring di cmd/api/main.go sebelum mengisi diagram. Jangan mengandalkan diagram ini sebagai bukti tanpa membuka file.
 
