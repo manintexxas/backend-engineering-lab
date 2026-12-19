@@ -1,3 +1,4 @@
+// Opens the PostgreSQL connection pool, applies pool limits, and verifies connectivity with a bounded startup ping.
 package database
 
 import (

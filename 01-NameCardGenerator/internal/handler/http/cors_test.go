@@ -1,3 +1,4 @@
+// Verifies that development CORS accepts local browser preflights and rejects origins outside the local allowlist.
 package http
 
 import (

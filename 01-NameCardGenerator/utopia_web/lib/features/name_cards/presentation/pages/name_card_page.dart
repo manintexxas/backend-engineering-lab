@@ -1,3 +1,4 @@
+// Presents the selected name card and coordinates loading, refresh, and lifecycle actions for its public Program ID.
 import 'dart:async';
 
 import 'package:flutter/material.dart';

@@ -1,3 +1,4 @@
+// Centralizes configuration errors so callers do not need to depend on error-message text.
 package config
 
 import "errors"

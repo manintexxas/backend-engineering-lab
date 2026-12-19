@@ -1,3 +1,4 @@
+// Covers the photo-upload HTTP boundary: accepted image content is stored under a generated filename, while unsupported content is rejected.
 package http
 
 import (

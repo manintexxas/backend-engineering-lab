@@ -1,3 +1,4 @@
+// Binds an existing card to the shared form state and submits changes while preserving the card's public Program ID.
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 

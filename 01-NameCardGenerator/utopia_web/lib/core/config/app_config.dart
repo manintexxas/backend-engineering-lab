@@ -1,3 +1,4 @@
+// Reads and validates build-time API configuration and resolves endpoint paths into complete request URLs.
 class AppConfig {
   const AppConfig({
     required this.baseUrl,

@@ -1,3 +1,4 @@
+// Loads environment-backed application settings and validates values before the API server and database pool are initialized.
 package config
 
 import (

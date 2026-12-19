@@ -1,3 +1,4 @@
+// Loads active and archived cards, combines them for search and filtering, and coordinates detail navigation and lifecycle actions.
 import 'dart:async';
 
 import 'package:flutter/material.dart';

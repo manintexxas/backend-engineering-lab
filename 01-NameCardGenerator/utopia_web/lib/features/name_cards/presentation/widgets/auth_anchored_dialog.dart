@@ -1,3 +1,4 @@
+// Shared modal shell for confirmation and form flows, with responsive sizing, compact layouts, and entrance transitions.
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 

@@ -1,3 +1,4 @@
+// Contains helpers for generating public-facing identifiers that are separate from the database UUID.
 package service
 
 

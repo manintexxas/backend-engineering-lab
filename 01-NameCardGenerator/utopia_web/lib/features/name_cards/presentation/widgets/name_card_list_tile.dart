@@ -1,3 +1,4 @@
+// Renders one compact name-card row with identity, lifecycle status, selection styling, and an optional trailing action.
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 

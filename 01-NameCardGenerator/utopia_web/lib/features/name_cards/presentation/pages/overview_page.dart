@@ -1,3 +1,4 @@
+// Builds workspace summaries from active and archived cards, including status distribution, activity metrics, and expiry or recovery reminders.
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show FontFeature;

@@ -1,3 +1,4 @@
+// Renders card photos from in-memory upload bytes or a network URL, with a consistent placeholder when neither image can be displayed.
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';

@@ -1,3 +1,4 @@
+// Maps name-card operations to API endpoints and converts returned JSON into models; widgets use this instead of calling HTTP.
 import 'dart:typed_data';
 
 import '../../../../core/network/api_client.dart';

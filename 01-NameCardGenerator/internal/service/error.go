@@ -1,3 +1,4 @@
+// Defines domain and service errors for invalid card data or missing service dependencies.
 package service
 
 import "errors"

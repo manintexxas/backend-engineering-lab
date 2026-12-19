@@ -1,3 +1,4 @@
+// Widget smoke test: confirms the top-level UTOPIA widget mounts and creates the expected MaterialApp shell.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:utopia_web/app/app.dart';

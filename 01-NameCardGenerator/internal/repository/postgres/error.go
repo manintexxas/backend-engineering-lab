@@ -1,3 +1,4 @@
+// Defines persistence-layer errors used to wrap database failures and report missing records or invalid repository inputs.
 package postgres
 
 import "errors"

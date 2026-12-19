@@ -1,3 +1,4 @@
+// Models data sent when a card is created or changed, including normalization and the date-only format expected by the Go API.
 class CreateNameCardRequest {
   const CreateNameCardRequest({
     required this.name,

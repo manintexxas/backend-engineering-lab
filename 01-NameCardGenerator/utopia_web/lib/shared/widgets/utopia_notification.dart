@@ -1,3 +1,4 @@
+// Implements the app's single overlay toast for success, error, and informational feedback, including automatic dismissal.
 import 'dart:async';
 
 import 'package:flutter/material.dart';

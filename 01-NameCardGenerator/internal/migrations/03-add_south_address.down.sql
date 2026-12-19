@@ -1,3 +1,4 @@
+-- Rollback: restore the address constraint to the districts supported before South was introduced.
 ALTER TABLE name_cards DROP CONSTRAINT name_cards_address_check;
 
 ALTER TABLE name_cards

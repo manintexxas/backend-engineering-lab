@@ -1,3 +1,4 @@
+// Assembles the workspace shell, navigation, top bar, and feature pages while owning selected-card and page-refresh state.
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 

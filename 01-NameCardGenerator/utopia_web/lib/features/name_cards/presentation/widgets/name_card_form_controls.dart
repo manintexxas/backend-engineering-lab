@@ -1,3 +1,4 @@
+// Contains reusable form controls for name-card fields, choice groups, validation feedback, and the primary submit action.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';

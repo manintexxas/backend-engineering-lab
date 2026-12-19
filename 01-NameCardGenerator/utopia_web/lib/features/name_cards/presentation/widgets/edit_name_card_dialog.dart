@@ -1,3 +1,4 @@
+// Places the change form inside the shared modal and returns the updated card to the page that opened the dialog.
 import 'package:flutter/material.dart';
 
 import '../../data/models/name_card.dart';

@@ -1,3 +1,6 @@
+/* Web custom properties for the Universal Design System.
+ * Light and dark values are selected with data-theme; reduced-motion preferences
+ * shorten transitions and animations. */
 :root,
 [data-theme="light"] {
   color-scheme: light;

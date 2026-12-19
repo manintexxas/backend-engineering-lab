@@ -1,3 +1,4 @@
+// Provides responsive workspace navigation, switching between an expanded labeled sidebar and a compact icon-only layout.
 
 import 'dart:math' as math;
 

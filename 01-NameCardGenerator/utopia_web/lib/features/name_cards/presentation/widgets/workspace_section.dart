@@ -1,3 +1,4 @@
+// Provides shared workspace sections, metric cards, empty/loading states, and user-safe messages for common API errors.
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 

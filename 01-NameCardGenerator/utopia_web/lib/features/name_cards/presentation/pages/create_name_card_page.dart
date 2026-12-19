@@ -1,3 +1,4 @@
+// Hosts the create-card form and reports successful creation so the workspace can open the new card.
 import 'package:flutter/material.dart';
 
 import '../../data/models/name_card.dart';

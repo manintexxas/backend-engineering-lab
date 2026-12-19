@@ -1,3 +1,4 @@
+// Composes the Flutter application: it owns network dependencies, theme state, and the top-level workspace.
 import 'package:flutter/material.dart';
 
 import '../core/network/network_module.dart';

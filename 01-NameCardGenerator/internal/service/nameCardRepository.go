@@ -1,3 +1,4 @@
+// NameCardRepository is the persistence contract required by the service layer, independent of the PostgreSQL implementation.
 package service
 
 import "context"

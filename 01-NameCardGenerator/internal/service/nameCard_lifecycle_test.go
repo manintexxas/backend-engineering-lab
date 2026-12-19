@@ -1,3 +1,4 @@
+// Verifies time-based card lifecycle transitions, including expiry, recovery deadlines, and renewed-card state.
 package service
 
 import (

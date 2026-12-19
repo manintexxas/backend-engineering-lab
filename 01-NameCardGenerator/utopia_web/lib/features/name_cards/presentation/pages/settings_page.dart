@@ -1,3 +1,4 @@
+// Exposes workspace appearance controls and displays the API base URL supplied by build-time configuration.
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 

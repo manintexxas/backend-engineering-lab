@@ -1,3 +1,4 @@
+// HTTP boundary for the Flutter app: builds requests, applies timeouts, decodes JSON, and maps transport or status failures to ApiException.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';

@@ -1,3 +1,4 @@
+// Provides a sealed success/failure result type for operations that return either data or an error.
 sealed class Result<T> {
   const Result();
 }

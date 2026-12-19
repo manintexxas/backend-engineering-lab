@@ -1,3 +1,4 @@
+// Defines typed network error categories shared by the API client and presentation layer.
 enum ApiExceptionKind {
   network,
   timeout,

@@ -1,3 +1,4 @@
+// Renders the visual front and back of a member card; tapping the card switches between identity details and its personal note.
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 

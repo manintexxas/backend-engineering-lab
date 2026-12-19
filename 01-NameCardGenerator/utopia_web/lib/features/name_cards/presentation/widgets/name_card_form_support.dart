@@ -1,3 +1,4 @@
+// Holds shared create/change form behavior, including controllers, validation, date selection, photo upload, and saving.
 import 'dart:convert';
 import 'dart:html' as html;
 import 'dart:typed_data';

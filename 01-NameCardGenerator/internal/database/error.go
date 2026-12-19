@@ -1,3 +1,4 @@
+// Defines errors for invalid database setup dependencies.
 package database
 
 import "fmt"

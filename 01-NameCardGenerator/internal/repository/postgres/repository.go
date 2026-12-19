@@ -1,3 +1,4 @@
+// Constructs the PostgreSQL repository and keeps the database handle behind the service-layer repository interface.
 package postgres 
 
 import (

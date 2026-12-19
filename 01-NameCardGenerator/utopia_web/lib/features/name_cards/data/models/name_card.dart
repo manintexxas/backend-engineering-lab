@@ -1,3 +1,4 @@
+// Maps API JSON into the client-side NameCard model and derives lifecycle state and available actions from timestamps.
 enum NameCardState {
   newCard,
   renewed,
