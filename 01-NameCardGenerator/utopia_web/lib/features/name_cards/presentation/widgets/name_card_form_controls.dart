@@ -59,7 +59,6 @@ class NameCardPhotoField extends StatelessWidget {
     required this.filename,
     required this.onPick,
     required this.onRemove,
-    required this.uploading,
   });
 
   final Uint8List? bytes;
@@ -67,7 +66,6 @@ class NameCardPhotoField extends StatelessWidget {
   final String? filename;
   final VoidCallback onPick;
   final VoidCallback onRemove;
-  final bool uploading;
 
   @override
   Widget build(BuildContext context) {
@@ -99,30 +97,18 @@ class NameCardPhotoField extends StatelessWidget {
                 spacing: UdsSpacing.xs,
                 children: [
                   TextButton.icon(
-                    onPressed: uploading ? null : onPick,
-                    icon: uploading
-                        ? const SizedBox(
-                            width: 15,
-                            height: 15,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Icon(
-                            hasPhoto ? Icons.swap_horiz : Icons.upload_outlined,
-                            size: 17,
-                          ),
-                    label: Text(
-                      uploading
-                          ? 'Uploading...'
-                          : hasPhoto
-                              ? 'Change photo'
-                              : 'Upload photo',
+                    onPressed: onPick,
+                    icon: Icon(
+                      hasPhoto ? Icons.swap_horiz : Icons.upload_outlined,
+                      size: 17,
                     ),
+                    label: Text(hasPhoto ? 'Change photo' : 'Upload photo'),
                   ),
                   if (hasPhoto)
                     IconButton(
                       tooltip: 'Remove photo',
                       visualDensity: VisualDensity.compact,
-                      onPressed: uploading ? null : onRemove,
+                      onPressed: onRemove,
                       icon: const Icon(Icons.close, size: 18),
                     ),
                 ],

@@ -9,6 +9,7 @@ import '../../data/models/create_name_card_request.dart';
 import '../../data/models/name_card.dart';
 import '../../data/repositories/name_card_repository.dart';
 import 'name_card_form_controls.dart';
+import '../../../../shared/widgets/utopia_notification.dart';
 
 abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
   NameCardRepository get repository;
@@ -119,7 +120,7 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
 
     final file = input.files!.first;
     if (file.size > 5 * 1024 * 1024) {
-      _message('Image must be 5 MB or smaller.');
+      _message('Image must be 5 MB or smaller.', tone: UtopiaNotificationTone.error);
       return;
     }
 
@@ -131,14 +132,14 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
 
       final result = reader.result;
       if (result is! String) {
-        _message('Could not read the selected image.');
+        _message('Could not read the selected image.', tone: UtopiaNotificationTone.error);
         return;
       }
 
       final separator = result.indexOf(',');
       if (separator < 0 ||
           !result.substring(0, separator).contains(';base64')) {
-        _message('The selected file could not be decoded as an image.');
+        _message('The selected file could not be decoded as an image.', tone: UtopiaNotificationTone.error);
         return;
       }
 
@@ -164,7 +165,7 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
         photoPath = uploadedPath;
         photoUploading = false;
       });
-      _message('Photo uploaded successfully.');
+      _message('Photo uploaded successfully.', tone: UtopiaNotificationTone.success);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -174,12 +175,12 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
         photoRemoved = previousRemoved;
         photoUploading = false;
       });
-      _message('Photo upload failed. Please try again.');
+      _message('Photo upload failed. Please try again.', tone: UtopiaNotificationTone.error);
     }
     } on FormatException {
-      if (mounted) _message('The selected image data is invalid.');
+      if (mounted) _message('The selected image data is invalid.', tone: UtopiaNotificationTone.error);
     } catch (_) {
-      if (mounted) _message('Could not read the selected image.');
+      if (mounted) _message('Could not read the selected image.', tone: UtopiaNotificationTone.error);
     }
   }
 
@@ -193,8 +194,11 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
     });
   }
 
-  void _message(String value) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  void _message(
+    String value, {
+    UtopiaNotificationTone tone = UtopiaNotificationTone.info,
+  }) {
+    UtopiaNotification.show(context, value, tone: tone);
   }
 
   String? _validateBirth(String? value) {
@@ -502,7 +506,10 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
       return;
     }
     if (photoBytes != null && photoPath.isEmpty) {
-      _message('The selected photo is not uploaded yet. Please select it again.');
+      _message(
+        'The selected photo is not uploaded yet. Please select it again.',
+        tone: UtopiaNotificationTone.error,
+      );
       return;
     }
     if (!(formKey.currentState?.validate() ?? false)) return;
@@ -524,7 +531,12 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
           : await repository.update(initialCard!.programId, request);
       if (mounted) onSaved(card);
     } catch (error) {
-      if (mounted) _message('Could not save name card: $error');
+      if (mounted) {
+        _message(
+          'Could not save name card: $error',
+          tone: UtopiaNotificationTone.error,
+        );
+      }
     } finally {
       if (mounted) setState(() => saving = false);
     }

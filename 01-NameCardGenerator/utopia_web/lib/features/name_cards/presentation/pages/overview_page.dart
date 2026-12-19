@@ -8,6 +8,7 @@ import '../../data/models/name_card.dart';
 import '../../data/repositories/name_card_repository.dart';
 import '../widgets/create_name_card_form.dart';
 import '../widgets/workspace_section.dart';
+import '../../../../shared/widgets/utopia_notification.dart';
 
 class OverviewPage extends StatefulWidget {
   const OverviewPage({
@@ -55,10 +56,28 @@ class _OverviewPageState extends State<OverviewPage> {
     return _OverviewData(values[0], values[1]);
   }
 
+  Future<bool> _refreshData() async {
+    try {
+      final data = await _load();
+      if (!mounted) return false;
+      setState(() {
+        _future = Future<_OverviewData>.value(data);
+      });
+      return true;
+    } catch (error) {
+      if (mounted) {
+        UtopiaNotification.show(
+          context,
+          'Could not refresh overview: ${readableError(error)}',
+          tone: UtopiaNotificationTone.error,
+        );
+      }
+      return false;
+    }
+  }
+
   void _reload() {
-    setState(() {
-      _future = _load();
-    });
+    _refreshData();
   }
 
   void _toggleFocus(NameCardState state) {
@@ -68,21 +87,7 @@ class _OverviewPageState extends State<OverviewPage> {
   }
 
   void _showBanner(String message) {
-    final messenger = ScaffoldMessenger.of(context);
-    messenger
-      ..hideCurrentMaterialBanner()
-      ..showMaterialBanner(
-        MaterialBanner(
-          content: Text(message),
-          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-          actions: [
-            TextButton(
-              onPressed: messenger.hideCurrentMaterialBanner,
-              child: const Text('Dismiss'),
-            ),
-          ],
-        ),
-      );
+    UtopiaNotification.show(context, message);
   }
 
   Future<void> _quickCreate() async {
@@ -161,10 +166,11 @@ class _OverviewPageState extends State<OverviewPage> {
     return FutureBuilder<_OverviewData>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        if (snapshot.hasError) {
+        if (snapshot.hasError && !snapshot.hasData) {
           return _LoadError(error: snapshot.error!, onRetry: _reload);
         }
 

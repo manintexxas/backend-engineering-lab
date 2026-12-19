@@ -30,8 +30,6 @@ type NameCard struct {
 	RenewalCount  int32
 	LastRenewedAt *time.Time
 	DeletedAt     *time.Time
-
-	LifecycleState State
 }
 
 func newNameCard(
@@ -95,9 +93,6 @@ func (n *NameCard) TAge() (int, error) {
 }
 
 func (n *NameCard) StateAt() State {
-	if n.LifecycleState != "" {
-		return n.LifecycleState
-	}
 	return n.StateAtTime(time.Now())
 }
 

@@ -25,8 +25,7 @@ const nameCardColumns = `
 	expires_at,
 	renewal_count,
 	last_renewed_at,
-	deleted_at,
-	lifecycle_state
+	deleted_at
 `
 
 type rowScanner interface {
@@ -40,7 +39,7 @@ func scanNameCard(row rowScanner) (*service.NameCard, error) {
 		&card.UUID, &card.ProgramID, &card.Name, &card.DateOfBirth, &card.Address,
 		&card.Gender, &card.HeightCM, &card.WeightKG, &card.Race, &card.Quote,
 		&photoPath, &card.CreatedAt, &card.ExpiresAt, &card.RenewalCount,
-		&card.LastRenewedAt, &card.DeletedAt, &card.LifecycleState,
+		&card.LastRenewedAt, &card.DeletedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -153,8 +152,7 @@ func (r *Repository) Update(ctx context.Context, card *service.NameCard) (*servi
 
 func (r *Repository) Renew(ctx context.Context, id service.ProgramID) (*service.NameCard, error) {
 	query := `UPDATE name_cards SET expires_at = CURRENT_TIMESTAMP + INTERVAL '7 days',
-		renewal_count = renewal_count + 1, last_renewed_at = CURRENT_TIMESTAMP,
-		lifecycle_state = 'RENEWED'
+		renewal_count = renewal_count + 1, last_renewed_at = CURRENT_TIMESTAMP
 		WHERE program_id = $1 AND deleted_at IS NULL AND expires_at <= CURRENT_TIMESTAMP
 		AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
 		RETURNING ` + nameCardColumns
@@ -166,8 +164,7 @@ func (r *Repository) Renew(ctx context.Context, id service.ProgramID) (*service.
 }
 
 func (r *Repository) Archive(ctx context.Context, id service.ProgramID) (*service.NameCard, error) {
-	query := `UPDATE name_cards SET deleted_at = CURRENT_TIMESTAMP,
-		lifecycle_state = 'RECOVERY'
+	query := `UPDATE name_cards SET deleted_at = CURRENT_TIMESTAMP
 		WHERE program_id = $1 AND deleted_at IS NULL
 		AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
 		RETURNING ` + nameCardColumns
@@ -183,8 +180,7 @@ func (r *Repository) Recover(ctx context.Context, id service.ProgramID) (*servic
 		deleted_at = NULL,
 		expires_at = CURRENT_TIMESTAMP + INTERVAL '7 days',
 		renewal_count = renewal_count + 1,
-		last_renewed_at = CURRENT_TIMESTAMP,
-		lifecycle_state = 'RENEWED'
+		last_renewed_at = CURRENT_TIMESTAMP
 		WHERE program_id = $1 AND deleted_at IS NOT NULL
 		AND CURRENT_TIMESTAMP < deleted_at + INTERVAL '7 days'
 		AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
@@ -194,47 +190,4 @@ func (r *Repository) Recover(ctx context.Context, id service.ProgramID) (*servic
 		return nil, wrapRepositoryError(ErrRecoverNameCard, err)
 	}
 	return recovered, nil
-}
-
-
-// RefreshLifecycleStates synchronizes persisted card states with lifecycle timestamps.
-func (r *Repository) RefreshLifecycleStates(ctx context.Context) (int64, error) {
-	const query = `
-		WITH calculated AS (
-			SELECT
-				card.uuid,
-				CASE
-					WHEN card.deleted_at IS NOT NULL THEN
-						CASE
-							WHEN CURRENT_TIMESTAMP >= card.deleted_at + INTERVAL '7 days'
-								OR CURRENT_TIMESTAMP >= card.expires_at + INTERVAL '7 days'
-							THEN 'DELETED'
-							ELSE 'RECOVERY'
-						END
-					WHEN CURRENT_TIMESTAMP >= card.expires_at + INTERVAL '7 days'
-					THEN 'DELETED'
-					WHEN CURRENT_TIMESTAMP >= card.expires_at
-					THEN 'EXPIRED'
-					WHEN card.renewal_count > 0
-					THEN 'RENEWED'
-					ELSE 'NEW CARD'
-				END AS next_state
-			FROM name_cards AS card
-		)
-		UPDATE name_cards AS card
-		SET lifecycle_state = calculated.next_state
-		FROM calculated
-		WHERE card.uuid = calculated.uuid
-			AND card.lifecycle_state IS DISTINCT FROM calculated.next_state
-	`
-
-	result, err := r.db.ExecContext(ctx, query)
-	if err != nil {
-		return 0, fmt.Errorf("refresh name-card lifecycle states: %w", err)
-	}
-	updated, err := result.RowsAffected()
-	if err != nil {
-		return 0, fmt.Errorf("read refreshed name-card count: %w", err)
-	}
-	return updated, nil
 }

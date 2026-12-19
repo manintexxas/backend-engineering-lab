@@ -7,6 +7,7 @@ import '../widgets/auth_anchored_dialog.dart';
 import '../widgets/edit_name_card_dialog.dart';
 import '../widgets/name_card_photo.dart';
 import '../widgets/workspace_section.dart';
+import '../../../../shared/widgets/utopia_notification.dart';
 
 class ListCardPage extends StatefulWidget {
   const ListCardPage({
@@ -58,10 +59,27 @@ class _ListCardPageState extends State<ListCardPage> {
     return _ListCardData(values[0], values[1]);
   }
 
+  Future<bool> _refreshData() async {
+    try {
+      final data = await _load();
+      if (!mounted) return false;
+      setState(() {
+        _future = Future<_ListCardData>.value(data);
+      });
+      return true;
+    } catch (error) {
+      if (mounted) {
+        _message(
+          'Could not refresh name cards: ${readableError(error)}',
+          isError: true,
+        );
+      }
+      return false;
+    }
+  }
+
   void _reload() {
-    setState(() {
-      _future = _load();
-    });
+    _refreshData();
   }
 
   Future<void> _edit(NameCard card) async {
@@ -75,8 +93,8 @@ class _ListCardPageState extends State<ListCardPage> {
     );
 
     if (value != null && mounted) {
-      _reload();
-      _message('Name card updated.');
+      final refreshed = await _refreshData();
+      if (mounted && refreshed) _message('Name card updated.');
     }
   }
 
@@ -87,8 +105,8 @@ class _ListCardPageState extends State<ListCardPage> {
     try {
       await callback();
       if (!mounted) return;
-      _reload();
-      _message(success);
+      final refreshed = await _refreshData();
+      if (mounted && refreshed) _message(success);
     } catch (error) {
       if (mounted) _message(readableError(error), isError: true);
     }
@@ -132,51 +150,13 @@ class _ListCardPageState extends State<ListCardPage> {
   }
 
   void _message(String message, {bool isError = false}) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final accent = isError ? colors.error : colors.primary;
-    final messenger = ScaffoldMessenger.of(context);
-
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: colors.surfaceContainerHigh,
-          elevation: 8,
-          margin: const EdgeInsets.all(UdsSpacing.md),
-          padding: const EdgeInsets.symmetric(
-            horizontal: UdsSpacing.md,
-            vertical: UdsSpacing.sm,
-          ),
-          duration: const Duration(seconds: 3),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(UdsRadius.md),
-            side: BorderSide(color: theme.dividerColor),
-          ),
-          content: Row(
-            children: [
-              Icon(
-                isError
-                    ? Icons.error_outline_rounded
-                    : Icons.check_circle_outline_rounded,
-                color: accent,
-                size: 20,
-              ),
-              const SizedBox(width: UdsSpacing.sm),
-              Expanded(
-                child: Text(
-                  message,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+    UtopiaNotification.show(
+      context,
+      message,
+      tone: isError
+          ? UtopiaNotificationTone.error
+          : UtopiaNotificationTone.success,
+    );
   }
 
   @override
@@ -350,6 +330,7 @@ class _ListCardPageState extends State<ListCardPage> {
                             itemBuilder: (context, index) {
                               final card = filtered[index];
                               return SizedBox(
+                                key: ValueKey(card.programId),
                                 height: rowHeight,
                                 child: _CardRow(
                                   card: card,
