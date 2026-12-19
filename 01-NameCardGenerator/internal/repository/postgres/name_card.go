@@ -11,7 +11,6 @@ import (
 
 // nameCardColumns keeps SELECT and RETURNING statements aligned with scanNameCard.
 const nameCardColumns = `
-const nameCardColumns = `
 	uuid,
 	program_id,
 	name,

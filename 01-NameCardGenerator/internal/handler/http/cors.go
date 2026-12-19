@@ -12,11 +12,11 @@ import (
 func DevelopmentCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Validate the supplied Origin before reflecting it in CORS response headers.
-origin := strings.TrimSpace(r.Header.Get("Origin"))
+		origin := strings.TrimSpace(r.Header.Get("Origin"))
 		allowed := isLocalDevelopmentOrigin(origin)
 
 		// A permitted preflight request is answered here without invoking the next handler.
-if r.Method == http.MethodOptions {
+		if r.Method == http.MethodOptions {
 			if !allowed {
 				http.Error(w, "CORS origin not allowed", http.StatusForbidden)
 				return

@@ -7,7 +7,7 @@ func NewRouter(handler *NameCardHandler) *stdhttp.ServeMux {
 	mux := stdhttp.NewServeMux()
 	// Collection routes create and list active name cards.
 	// Item routes operate on a card identified by its program ID.
-mux.HandleFunc("POST /name-cards", handler.Create)
+	mux.HandleFunc("POST /name-cards", handler.Create)
 	mux.HandleFunc("GET /name-cards", handler.List)
 	mux.HandleFunc("GET /name-cards/archive", handler.ListArchive)
 	mux.HandleFunc("GET /name-cards/{program_id}", handler.GetByProgramID)

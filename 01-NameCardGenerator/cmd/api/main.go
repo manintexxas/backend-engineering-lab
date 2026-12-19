@@ -38,33 +38,33 @@ func run() error {
 	defer db.Close()
 
 	// The repository is the persistence boundary between application logic and PostgreSQL.
-repo, err := postgres.NewRepository(db)
+	repo, err := postgres.NewRepository(db)
 	if err != nil {
 		return fmt.Errorf("initialize repository: %w", err)
 	}
 	// The service applies the application's name-card rules before persistence operations.
-nameCardService, err := service.NewNameCardService(repo)
+	nameCardService, err := service.NewNameCardService(repo)
 	if err != nil {
 		return fmt.Errorf("initialize service: %w", err)
 	}
 
 	// The HTTP handler translates between the transport format and application service calls.
-handler := httpHandler.NewNameCardHandler(nameCardService, cfg.PhotoStorageDir)
+	handler := httpHandler.NewNameCardHandler(nameCardService, cfg.PhotoStorageDir)
 	router := httpHandler.NewRouter(handler)
 	// Development CORS wraps the router only in development; other environments use the router directly.
-var apiHandler http.Handler = router
+	var apiHandler http.Handler = router
 	if cfg.AppEnv == "development" {
 		apiHandler = httpHandler.DevelopmentCORS(router)
 	}
 
 	// Keep server configuration explicit so transport limits and lifecycle are visible.
-server := &http.Server{
+	server := &http.Server{
 		Addr:              fmt.Sprintf("%s:%d", cfg.AppHost, cfg.AppPort),
 		Handler:           apiHandler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	// Convert OS termination signals into a context cancellation for graceful shutdown.
-ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	serverErr := make(chan error, 1)
