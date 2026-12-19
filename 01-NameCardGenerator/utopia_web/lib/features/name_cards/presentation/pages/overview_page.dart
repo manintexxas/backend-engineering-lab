@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
@@ -77,7 +78,7 @@ class _OverviewPageState extends State<OverviewPage> {
   }
 
   void _reload() {
-    _refreshData();
+    unawaited(_refreshData());
   }
 
   void _toggleFocus(NameCardState state) {

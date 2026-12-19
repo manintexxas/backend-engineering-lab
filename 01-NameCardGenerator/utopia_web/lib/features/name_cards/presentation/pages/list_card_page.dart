@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
 
@@ -79,7 +81,7 @@ class _ListCardPageState extends State<ListCardPage> {
   }
 
   void _reload() {
-    _refreshData();
+    unawaited(_refreshData());
   }
 
   Future<void> _edit(NameCard card) async {
