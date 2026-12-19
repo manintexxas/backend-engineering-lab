@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:html' as html;
 import 'dart:typed_data';
 
@@ -123,17 +124,27 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
     }
 
     final reader = html.FileReader();
-    reader.readAsArrayBuffer(file);
-    await reader.onLoad.first;
-    if (!mounted) return;
+    try {
+      reader.readAsDataUrl(file);
+      await reader.onLoadEnd.first;
+      if (!mounted) return;
 
-    final result = reader.result;
-    if (result is! ByteBuffer) {
-      _message('Could not read the selected image.');
-      return;
-    }
+      final result = reader.result;
+      if (result is! String) {
+        _message('Could not read the selected image.');
+        return;
+      }
 
-    final bytes = Uint8List.view(result);
+      final separator = result.indexOf(',');
+      if (separator < 0 ||
+          !result.substring(0, separator).contains(';base64')) {
+        _message('The selected file could not be decoded as an image.');
+        return;
+      }
+
+      final bytes = Uint8List.fromList(
+        base64Decode(result.substring(separator + 1)),
+      );
     final previousBytes = photoBytes;
     final previousName = photoName;
     final previousPath = photoPath;
@@ -164,6 +175,11 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
         photoUploading = false;
       });
       _message('Photo upload failed. Please try again.');
+    }
+    } on FormatException {
+      if (mounted) _message('The selected image data is invalid.');
+    } catch (_) {
+      if (mounted) _message('Could not read the selected image.');
     }
   }
 
