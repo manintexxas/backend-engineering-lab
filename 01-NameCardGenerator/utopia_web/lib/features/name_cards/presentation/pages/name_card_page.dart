@@ -237,6 +237,11 @@ class _NameCardPageState extends State<NameCardPage> {
                                         icon: const Icon(Icons.close),
                                       ),
                                       isDense: true,
+                                      filled: false,
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      disabledBorder: InputBorder.none,
                                     ),
                                   )
                                 : IconButton(
@@ -254,6 +259,7 @@ class _NameCardPageState extends State<NameCardPage> {
                         ),
                       ),
                     ),
+                    Divider(height: 1, color: theme.dividerColor),
                     Expanded(
                       child: AnimatedSwitcher(
                         duration: UdsMotion.normal,
