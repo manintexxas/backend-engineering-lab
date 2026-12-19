@@ -1,7 +1,6 @@
 // Builds workspace summaries from active and archived cards, including status distribution, activity metrics, and expiry or recovery reminders.
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:universal_design_system/uds.dart';
@@ -1002,7 +1001,7 @@ class _ArchiveReminders extends StatelessWidget {
                 primary: false,
                 physics: const ClampingScrollPhysics(),
                 itemCount: cards.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
+                separatorBuilder: (_, _) => const Divider(height: 1),
                 itemBuilder: (context, index) =>
                     _ArchiveReminderItem(card: cards[index]),
               ),

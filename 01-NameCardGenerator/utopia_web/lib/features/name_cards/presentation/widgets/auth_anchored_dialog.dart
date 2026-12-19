@@ -108,7 +108,7 @@ class AuthAnchoredDialog extends StatelessWidget {
                 padding: const EdgeInsets.all(UdsSpacing.lg),
                 child: child,
               ),
-              if (extra != null) extra!,
+              ?extra,
             ],
             if (actions != null && actions!.isNotEmpty)
               Padding(

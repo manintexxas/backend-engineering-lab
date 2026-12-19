@@ -160,9 +160,7 @@ class _NameCardPageState extends State<NameCardPage> {
 
   String _dateLabel(DateTime? value) {
     if (value == null) return 'Not set';
-    return value.year.toString().padLeft(4, '0') + '-' +
-        value.month.toString().padLeft(2, '0') + '-' +
-        value.day.toString().padLeft(2, '0');
+    return '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
   }
 
   String _display(String value) {
@@ -308,7 +306,7 @@ class _NameCardPageState extends State<NameCardPage> {
                                   : ListView.separated(
                                       shrinkWrap: true,
                                       itemCount: _suggestions.length,
-                                      separatorBuilder: (_, __) => Divider(
+                                      separatorBuilder: (_, _) => Divider(
                                         height: 1,
                                         color: theme.dividerColor,
                                       ),

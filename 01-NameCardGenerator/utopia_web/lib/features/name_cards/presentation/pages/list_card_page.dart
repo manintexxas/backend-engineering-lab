@@ -125,7 +125,6 @@ class _ListCardPageState extends State<ListCardPage> {
         title: 'Move to archive?',
         description:
             '${card.name} will be recoverable for 7 days, subject to its expiry window.',
-        child: const SizedBox.shrink(),
         actions: [
           Expanded(
             child: OutlinedButton(
@@ -141,6 +140,7 @@ class _ListCardPageState extends State<ListCardPage> {
             ),
           ),
         ],
+        child: const SizedBox.shrink(),
       ),
     );
 
@@ -326,7 +326,7 @@ class _ListCardPageState extends State<ListCardPage> {
                             primary: false,
                             physics: const ClampingScrollPhysics(),
                             itemCount: filtered.length,
-                            separatorBuilder: (_, __) => Divider(
+                            separatorBuilder: (_, _) => Divider(
                               height: 1,
                               color: Theme.of(context).dividerColor,
                             ),

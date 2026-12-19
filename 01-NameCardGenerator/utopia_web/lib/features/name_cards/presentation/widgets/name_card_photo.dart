@@ -36,7 +36,7 @@ class NameCardPhotoView extends StatelessWidget {
         height: height,
         fit: BoxFit.cover,
         filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => _fallback(theme),
+        errorBuilder: (_, _, _) => _fallback(theme),
       );
     } else if (hasUrl) {
       image = Image.network(
@@ -46,7 +46,7 @@ class NameCardPhotoView extends StatelessWidget {
         height: height,
         fit: BoxFit.cover,
         filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => _fallback(theme),
+        errorBuilder: (_, _, _) => _fallback(theme),
       );
     } else {
       image = _fallback(theme);

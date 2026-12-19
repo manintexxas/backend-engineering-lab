@@ -1,5 +1,6 @@
 // Holds shared create/change form behavior, including controllers, validation, date selection, photo upload, and saving.
 import 'dart:convert';
+// ignore: avoid_web_libraries_in_flutter, deprecated_member_use
 import 'dart:html' as html;
 import 'dart:typed_data';
 
@@ -82,9 +83,7 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
 
   String _formatDate(DateTime? value) {
     if (value == null) return '';
-    return value.year.toString().padLeft(4, '0') + '-' +
-        value.month.toString().padLeft(2, '0') + '-' +
-        value.day.toString().padLeft(2, '0');
+    return '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
   }
 
   DateTime? get parsedBirth {
