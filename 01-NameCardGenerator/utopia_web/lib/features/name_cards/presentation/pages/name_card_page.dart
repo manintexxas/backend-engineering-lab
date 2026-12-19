@@ -237,11 +237,6 @@ class _NameCardPageState extends State<NameCardPage> {
                                         icon: const Icon(Icons.close),
                                       ),
                                       isDense: true,
-                                      filled: false,
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                      disabledBorder: InputBorder.none,
                                     ),
                                   )
                                 : IconButton(
@@ -259,7 +254,6 @@ class _NameCardPageState extends State<NameCardPage> {
                         ),
                       ),
                     ),
-                    Divider(height: 1, color: theme.dividerColor),
                     Expanded(
                       child: AnimatedSwitcher(
                         duration: UdsMotion.normal,
@@ -404,7 +398,7 @@ class _SelectedCardCanvas extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(UdsSpacing.lg),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
+          constraints: const BoxConstraints(maxWidth: 540),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

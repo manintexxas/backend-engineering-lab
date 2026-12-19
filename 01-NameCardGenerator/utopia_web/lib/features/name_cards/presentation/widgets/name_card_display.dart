@@ -40,6 +40,11 @@ class _NameCardDisplayState extends State<NameCardDisplay> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final base = dark ? UdsColors.darkSurface : UdsColors.lightSurface;
+    final subtle = dark ? UdsColors.darkElevated : UdsColors.lightElevated;
+
     return AspectRatio(
       aspectRatio: 1.62,
       child: GestureDetector(
@@ -56,8 +61,13 @@ class _NameCardDisplayState extends State<NameCardDisplay> {
             ),
           ),
           child: _showBack
-              ? _buildBack(context, key: const ValueKey('card-back'))
-              : _buildFront(context, key: const ValueKey('card-front')),
+              ? _buildBack(context, base, key: const ValueKey('card-back'))
+              : _buildFront(
+                  context,
+                  base,
+                  subtle,
+                  key: const ValueKey('card-front'),
+                ),
         ),
       ),
     );
@@ -65,24 +75,41 @@ class _NameCardDisplayState extends State<NameCardDisplay> {
 
   Widget _surface({
     required Widget child,
+    required Color base,
+    Gradient? gradient,
     Key? key,
   }) {
+    final theme = Theme.of(context);
     return Container(
       key: key,
       width: double.infinity,
       height: double.infinity,
       padding: const EdgeInsets.all(UdsSpacing.lg),
+      decoration: BoxDecoration(
+        color: base,
+        borderRadius: BorderRadius.circular(UdsRadius.lg),
+        border: Border.all(color: theme.dividerColor),
+        gradient: gradient,
+      ),
       child: child,
     );
   }
 
   Widget _buildFront(
-    BuildContext context, {
+    BuildContext context,
+    Color base,
+    Color subtle, {
     required Key key,
   }) {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
     return _surface(
+      base: base,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [subtle, base],
+      ),
       key: key,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,13 +201,15 @@ class _NameCardDisplayState extends State<NameCardDisplay> {
   }
 
   Widget _buildBack(
-    BuildContext context, {
+    BuildContext context,
+    Color base, {
     required Key key,
   }) {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
     final muted = theme.colorScheme.onSurfaceVariant;
     return _surface(
+      base: base,
       key: key,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
