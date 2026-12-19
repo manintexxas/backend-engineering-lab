@@ -16,6 +16,7 @@ import (
 	httpHandler "01-NameCardGenerator/internal/handler/http"
 	"01-NameCardGenerator/internal/repository/postgres"
 	"01-NameCardGenerator/internal/service"
+	lifecycleworker "01-NameCardGenerator/internal/worker"
 )
 
 func main() {
@@ -58,6 +59,8 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	go lifecycleworker.NewNameCardLifecycleWorker(repo).Run(ctx)
 
 	serverErr := make(chan error, 1)
 	go func() {

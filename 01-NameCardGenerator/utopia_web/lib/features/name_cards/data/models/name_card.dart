@@ -34,6 +34,7 @@ class NameCard {
     required this.renewalCount,
     required this.lastRenewedAt,
     required this.deletedAt,
+    this.lifecycleState = '',
   });
 
   final String uuid;
@@ -52,6 +53,7 @@ class NameCard {
   final int renewalCount;
   final DateTime? lastRenewedAt;
   final DateTime? deletedAt;
+  final String lifecycleState;
 
   factory NameCard.fromJson(Map<String, dynamic> json) {
     String readString(List<String> keys, {String fallback = ''}) {
@@ -130,6 +132,9 @@ class NameCard {
         const ['LastRenewedAt', 'last_renewed_at', 'lastRenewedAt'],
       ),
       deletedAt: readDate(const ['DeletedAt', 'deleted_at', 'deletedAt']),
+      lifecycleState: readString(
+        const ['LifecycleState', 'lifecycle_state', 'lifecycleState'],
+      ),
     );
   }
 
@@ -147,6 +152,18 @@ class NameCard {
   }
 
   NameCardState stateAt([DateTime? referenceTime]) {
+    if (referenceTime == null) {
+      final persistedState = switch (lifecycleState.trim().toUpperCase()) {
+        'NEW CARD' => NameCardState.newCard,
+        'RENEWED' => NameCardState.renewed,
+        'EXPIRED' => NameCardState.expired,
+        'RECOVERY' => NameCardState.recovery,
+        'DELETED' => NameCardState.deleted,
+        _ => null,
+      };
+      if (persistedState != null) return persistedState;
+    }
+
     final now = referenceTime ?? DateTime.now();
     final expiry = expiresAt;
 

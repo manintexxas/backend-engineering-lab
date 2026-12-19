@@ -28,6 +28,7 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
   String? photoName;
   String photoPath = '';
   bool photoRemoved = false;
+  bool photoUploading = false;
   bool saving = false;
 
   static const addresses = <(String, String)>[
@@ -124,19 +125,50 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
     final reader = html.FileReader();
     reader.readAsArrayBuffer(file);
     await reader.onLoad.first;
+    if (!mounted) return;
+
     final result = reader.result;
-    if (result is ByteBuffer) {
-      setState(() {
-        photoBytes = Uint8List.view(result);
-        photoName = file.name;
-        photoRemoved = false;
-      });
-    } else {
+    if (result is! ByteBuffer) {
       _message('Could not read the selected image.');
+      return;
+    }
+
+    final bytes = Uint8List.view(result);
+    final previousBytes = photoBytes;
+    final previousName = photoName;
+    final previousPath = photoPath;
+    final previousRemoved = photoRemoved;
+
+    setState(() {
+      photoBytes = bytes;
+      photoName = file.name;
+      photoRemoved = false;
+      photoUploading = true;
+    });
+
+    try {
+      final uploadedPath = await repository.uploadPhoto(bytes, file.name);
+      if (!mounted) return;
+      setState(() {
+        photoPath = uploadedPath;
+        photoUploading = false;
+      });
+      _message('Photo uploaded successfully.');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        photoBytes = previousBytes;
+        photoName = previousName;
+        photoPath = previousPath;
+        photoRemoved = previousRemoved;
+        photoUploading = false;
+      });
+      _message('Photo upload failed. Please try again.');
     }
   }
 
   void removePhoto() {
+    if (photoUploading) return;
     setState(() {
       photoBytes = null;
       photoName = null;
@@ -306,6 +338,7 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
       filename: photoName,
       onPick: pickPhoto,
       onRemove: removePhoto,
+      uploading: photoUploading,
     );
   }
 
@@ -448,17 +481,17 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
       );
 
   Future<void> submit() async {
+    if (photoUploading) {
+      _message('Please wait for the photo upload to finish.');
+      return;
+    }
+    if (photoBytes != null && photoPath.isEmpty) {
+      _message('The selected photo is not uploaded yet. Please select it again.');
+      return;
+    }
     if (!(formKey.currentState?.validate() ?? false)) return;
     setState(() => saving = true);
     try {
-      var savedPhotoPath = photoPath;
-      if (photoBytes != null) {
-        savedPhotoPath = await repository.uploadPhoto(
-          photoBytes!,
-          photoName ?? 'member-photo',
-        );
-      }
-
       final request = CreateNameCardRequest(
         name: nameController.text.trim(),
         dateOfBirth: parsedBirth!,
@@ -468,7 +501,7 @@ abstract class NameCardFormState<W extends StatefulWidget> extends State<W> {
         weightKg: weightKg,
         race: race,
         quote: quoteController.text.trim(),
-        photoPath: savedPhotoPath,
+        photoPath: photoPath,
       );
       final card = initialCard == null
           ? await repository.create(request)

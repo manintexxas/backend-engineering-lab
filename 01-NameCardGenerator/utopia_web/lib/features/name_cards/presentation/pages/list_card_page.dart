@@ -58,7 +58,11 @@ class _ListCardPageState extends State<ListCardPage> {
     return _ListCardData(values[0], values[1]);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _edit(NameCard card) async {
     final value = await showAuthAnchoredDialog<NameCard>(

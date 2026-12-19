@@ -33,8 +33,8 @@ class _OverviewData {
 
   List<NameCard> get all => [...active, ...archive];
 
-  int count(NameCardState state, DateTime now) =>
-      all.where((card) => card.stateAt(now) == state).length;
+  int count(NameCardState state) =>
+      all.where((card) => card.stateAt() == state).length;
 }
 
 class _OverviewPageState extends State<OverviewPage> {
@@ -55,7 +55,11 @@ class _OverviewPageState extends State<OverviewPage> {
     return _OverviewData(values[0], values[1]);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   void _toggleFocus(NameCardState state) {
     setState(() {
@@ -168,7 +172,7 @@ class _OverviewPageState extends State<OverviewPage> {
         final now = DateTime.now();
         final total = data.all.length;
         final counts = <NameCardState, int>{
-          for (final state in NameCardState.values) state: data.count(state, now),
+          for (final state in NameCardState.values) state: data.count(state),
         };
         final distribution = <(NameCardState, int)>[
           for (final state in NameCardState.values) (state, counts[state]!),
@@ -192,14 +196,14 @@ class _OverviewPageState extends State<OverviewPage> {
 
         final reminderCards = data.all
             .where((card) {
-              final state = card.stateAt(now);
+              final state = card.stateAt();
               return state == NameCardState.expired ||
                   state == NameCardState.recovery ||
                   state == NameCardState.deleted;
             })
             .toList()
           ..sort((a, b) {
-            int priority(NameCard card) => switch (card.stateAt(now)) {
+            int priority(NameCard card) => switch (card.stateAt()) {
               NameCardState.expired => 0,
               NameCardState.recovery => 1,
               NameCardState.deleted => 2,
