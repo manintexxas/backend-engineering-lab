@@ -9,6 +9,8 @@ import (
 	"01-NameCardGenerator/internal/service"
 )
 
+// nameCardColumns keeps SELECT and RETURNING statements aligned with scanNameCard.
+const nameCardColumns = `
 const nameCardColumns = `
 	uuid,
 	program_id,
@@ -32,6 +34,7 @@ type rowScanner interface {
 	Scan(dest ...any) error
 }
 
+// scanNameCard maps one SQL row into the service's NameCard model.
 func scanNameCard(row rowScanner) (*service.NameCard, error) {
 	var card service.NameCard
 	var photoPath sql.NullString
@@ -48,6 +51,7 @@ func scanNameCard(row rowScanner) (*service.NameCard, error) {
 	return &card, nil
 }
 
+// wrapRepositoryError preserves the operation context and identifies missing rows.
 func wrapRepositoryError(operationErr error, err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("%w: %w", ErrNameCardNotFound, err)
@@ -55,6 +59,7 @@ func wrapRepositoryError(operationErr error, err error) error {
 	return fmt.Errorf("%w: %w", operationErr, err)
 }
 
+// Create inserts a name card and returns the database-generated fields.
 func (r *Repository) Create(ctx context.Context, card *service.NameCard) (*service.NameCard, error) {
 	if card == nil {
 		return nil, ErrNameCardNil
@@ -73,6 +78,7 @@ func (r *Repository) Create(ctx context.Context, card *service.NameCard) (*servi
 	return created, nil
 }
 
+// GetByProgramID loads a single card using its program ID.
 func (r *Repository) GetByProgramID(ctx context.Context, id service.ProgramID) (*service.NameCard, error) {
 	query := `SELECT ` + nameCardColumns + ` FROM name_cards WHERE program_id = $1`
 	card, err := scanNameCard(r.db.QueryRowContext(ctx, query, id))
@@ -82,6 +88,7 @@ func (r *Repository) GetByProgramID(ctx context.Context, id service.ProgramID) (
 	return card, nil
 }
 
+// List returns active cards that remain inside the configured lifecycle window.
 func (r *Repository) List(ctx context.Context) ([]service.NameCard, error) {
 	query := `SELECT ` + nameCardColumns + ` FROM name_cards
 		WHERE deleted_at IS NULL AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
@@ -89,6 +96,7 @@ func (r *Repository) List(ctx context.Context) ([]service.NameCard, error) {
 	return r.queryCards(ctx, query, ErrListNameCards)
 }
 
+// Search performs a parameterized case-insensitive match on name and program ID.
 func (r *Repository) Search(ctx context.Context, term string) ([]service.NameCard, error) {
 	query := `SELECT ` + nameCardColumns + ` FROM name_cards
 		WHERE deleted_at IS NULL AND CURRENT_TIMESTAMP < expires_at + INTERVAL '7 days'
@@ -97,6 +105,7 @@ func (r *Repository) Search(ctx context.Context, term string) ([]service.NameCar
 	return r.queryCardsWithArgs(ctx, query, ErrListNameCards, term)
 }
 
+// ListArchive returns cards that have been archived or passed the active lifecycle window.
 func (r *Repository) ListArchive(ctx context.Context) ([]service.NameCard, error) {
 	query := `SELECT ` + nameCardColumns + ` FROM name_cards
 		WHERE deleted_at IS NOT NULL OR CURRENT_TIMESTAMP >= expires_at + INTERVAL '7 days'
@@ -129,6 +138,7 @@ func (r *Repository) queryCardsWithArgs(ctx context.Context, query string, opera
 	return cards, nil
 }
 
+// Update persists editable card fields only while the card remains active.
 func (r *Repository) Update(ctx context.Context, card *service.NameCard) (*service.NameCard, error) {
 	if card == nil {
 		return nil, ErrNameCardNil
@@ -150,6 +160,7 @@ func (r *Repository) Update(ctx context.Context, card *service.NameCard) (*servi
 	return updated, nil
 }
 
+// Renew extends an eligible card and records its renewal metadata atomically in one statement.
 func (r *Repository) Renew(ctx context.Context, id service.ProgramID) (*service.NameCard, error) {
 	query := `UPDATE name_cards SET expires_at = CURRENT_TIMESTAMP + INTERVAL '7 days',
 		renewal_count = renewal_count + 1, last_renewed_at = CURRENT_TIMESTAMP
@@ -163,6 +174,7 @@ func (r *Repository) Renew(ctx context.Context, id service.ProgramID) (*service.
 	return renewed, nil
 }
 
+// Archive marks the card as deleted without physically removing its row.
 func (r *Repository) Archive(ctx context.Context, id service.ProgramID) (*service.NameCard, error) {
 	query := `UPDATE name_cards SET deleted_at = CURRENT_TIMESTAMP
 		WHERE program_id = $1 AND deleted_at IS NULL
@@ -175,6 +187,7 @@ func (r *Repository) Archive(ctx context.Context, id service.ProgramID) (*servic
 	return archived, nil
 }
 
+// Recover restores an archived card while it remains within the recovery window.
 func (r *Repository) Recover(ctx context.Context, id service.ProgramID) (*service.NameCard, error) {
 	query := `UPDATE name_cards SET
 		deleted_at = NULL,

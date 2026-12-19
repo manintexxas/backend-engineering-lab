@@ -18,11 +18,13 @@ import (
 
 const maxPhotoSize int64 = 5 << 20
 
+// NameCardHandler adapts HTTP requests and responses to NameCardService operations.
 type NameCardHandler struct {
 	service  *service.NameCardService
 	photoDir string
 }
 
+// NewNameCardHandler creates the HTTP adapter and configures its photo storage directory.
 func NewNameCardHandler(svc *service.NameCardService, photoDirectories ...string) *NameCardHandler {
 	photoDir := filepath.Join("storage", "photos")
 	if len(photoDirectories) > 0 && strings.TrimSpace(photoDirectories[0]) != "" {
@@ -57,6 +59,7 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, errorResponse{Error: message})
 }
 
+// decodeJSON limits request size, rejects unknown fields, and requires a single JSON value.
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	decoder := json.NewDecoder(r.Body)
@@ -74,6 +77,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	return nil
 }
 
+// toNameCard converts the transport request into the application's domain model.
 func (req *nameCardRequest) toNameCard() (*service.NameCard, error) {
 	birth, err := time.Parse("2006-01-02", req.DateOfBirth)
 	if err != nil {
@@ -97,6 +101,7 @@ func (req *nameCardRequest) toNameCard() (*service.NameCard, error) {
 	}, nil
 }
 
+// Create validates and maps an incoming request before asking the service to create a card.
 func (h *NameCardHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req nameCardRequest
 	if err := decodeJSON(w, r, &req); err != nil {
@@ -122,6 +127,7 @@ func (h *NameCardHandler) Create(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, created)
 }
 
+// GetByProgramID returns the card associated with the program ID in the URL.
 func (h *NameCardHandler) GetByProgramID(w http.ResponseWriter, r *http.Request) {
 	id := service.ProgramID(r.PathValue("program_id"))
 	card, err := h.service.GetByProgramID(r.Context(), id)
@@ -132,6 +138,7 @@ func (h *NameCardHandler) GetByProgramID(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, card)
 }
 
+// List returns active cards and optionally filters them using the q query parameter.
 func (h *NameCardHandler) List(w http.ResponseWriter, r *http.Request) {
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	queryRunes := []rune(query)
@@ -152,6 +159,7 @@ func (h *NameCardHandler) List(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, cards)
 }
 
+// ListArchive returns cards that are in the archive view.
 func (h *NameCardHandler) ListArchive(w http.ResponseWriter, r *http.Request) {
 	cards, err := h.service.ListArchive(r.Context())
 	if err != nil {
@@ -161,6 +169,7 @@ func (h *NameCardHandler) ListArchive(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, cards)
 }
 
+// Update maps the request and delegates the change rules to the service.
 func (h *NameCardHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id := service.ProgramID(r.PathValue("program_id"))
 	var req nameCardRequest
@@ -188,6 +197,7 @@ func (h *NameCardHandler) Update(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, updated)
 }
 
+// Renew delegates the renewal eligibility and state change to the service.
 func (h *NameCardHandler) Renew(w http.ResponseWriter, r *http.Request) {
 	id := service.ProgramID(r.PathValue("program_id"))
 	card, err := h.service.Renew(r.Context(), id)
@@ -198,6 +208,7 @@ func (h *NameCardHandler) Renew(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, card)
 }
 
+// Archive delegates the archive transition to the service.
 func (h *NameCardHandler) Archive(w http.ResponseWriter, r *http.Request) {
 	id := service.ProgramID(r.PathValue("program_id"))
 	card, err := h.service.Archive(r.Context(), id)
@@ -208,6 +219,7 @@ func (h *NameCardHandler) Archive(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, card)
 }
 
+// Recover delegates recovery eligibility and state change to the service.
 func (h *NameCardHandler) Recover(w http.ResponseWriter, r *http.Request) {
 	id := service.ProgramID(r.PathValue("program_id"))
 	card, err := h.service.Recover(r.Context(), id)
@@ -218,6 +230,7 @@ func (h *NameCardHandler) Recover(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, card)
 }
 
+// photoExtension checks image file signatures instead of trusting a client-provided filename.
 func photoExtension(data []byte) (string, bool) {
 	if len(data) >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF {
 		return ".jpg", true
@@ -231,6 +244,7 @@ func photoExtension(data []byte) (string, bool) {
 	return "", false
 }
 
+// UploadPhoto validates and stores a supported image before returning its storage path.
 func (h *NameCardHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxPhotoSize+(1<<20))
 	file, _, err := r.FormFile("photo")
@@ -278,6 +292,7 @@ func (h *NameCardHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// ServePhoto serves a previously uploaded image from the configured photo directory.
 func (h *NameCardHandler) ServePhoto(w http.ResponseWriter, r *http.Request) {
 	filename := r.PathValue("filename")
 	if filename == "" || filename == "." || filename == ".." || filepath.Base(filename) != filename {

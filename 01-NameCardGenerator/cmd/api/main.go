@@ -18,12 +18,14 @@ import (
 	"01-NameCardGenerator/internal/service"
 )
 
+// main starts the API process and reports startup or shutdown failures.
 func main() {
 	if err := run(); err != nil {
 		log.Fatalf("application error: %v", err)
 	}
 }
 
+// run wires application dependencies, starts the HTTP server, and handles graceful shutdown.
 func run() error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -35,28 +37,34 @@ func run() error {
 	}
 	defer db.Close()
 
-	repo, err := postgres.NewRepository(db)
+	// The repository is the persistence boundary between application logic and PostgreSQL.
+repo, err := postgres.NewRepository(db)
 	if err != nil {
 		return fmt.Errorf("initialize repository: %w", err)
 	}
-	nameCardService, err := service.NewNameCardService(repo)
+	// The service applies the application's name-card rules before persistence operations.
+nameCardService, err := service.NewNameCardService(repo)
 	if err != nil {
 		return fmt.Errorf("initialize service: %w", err)
 	}
 
-	handler := httpHandler.NewNameCardHandler(nameCardService, cfg.PhotoStorageDir)
+	// The HTTP handler translates between the transport format and application service calls.
+handler := httpHandler.NewNameCardHandler(nameCardService, cfg.PhotoStorageDir)
 	router := httpHandler.NewRouter(handler)
-	var apiHandler http.Handler = router
+	// Development CORS wraps the router only in development; other environments use the router directly.
+var apiHandler http.Handler = router
 	if cfg.AppEnv == "development" {
 		apiHandler = httpHandler.DevelopmentCORS(router)
 	}
 
-	server := &http.Server{
+	// Keep server configuration explicit so transport limits and lifecycle are visible.
+server := &http.Server{
 		Addr:              fmt.Sprintf("%s:%d", cfg.AppHost, cfg.AppPort),
 		Handler:           apiHandler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// Convert OS termination signals into a context cancellation for graceful shutdown.
+ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	serverErr := make(chan error, 1)

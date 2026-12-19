@@ -5,6 +5,7 @@ import (
 	"strings"
 )
 
+// NameCardService contains the application rules for name-card operations.
 type NameCardService struct {
 	repo NameCardRepository
 }
@@ -13,6 +14,7 @@ type nameCardSearchRepository interface {
 	Search(ctx context.Context, query string) ([]NameCard, error)
 }
 
+// NewNameCardService constructs the service with its required repository dependency.
 func NewNameCardService(repo NameCardRepository) (*NameCardService, error) {
 	if repo == nil {
 		return nil, ErrRepositoryNil
@@ -20,6 +22,7 @@ func NewNameCardService(repo NameCardRepository) (*NameCardService, error) {
 	return &NameCardService{repo: repo}, nil
 }
 
+// Create validates the input, assigns an ID, and persists a new name card.
 func (s *NameCardService) Create(ctx context.Context, input *NameCard) (*NameCard, error) {
 	if input == nil {
 		return nil, ErrNameCardNil
@@ -35,14 +38,18 @@ func (s *NameCardService) Create(ctx context.Context, input *NameCard) (*NameCar
 	return s.repo.Create(ctx, card)
 }
 
+// GetByProgramID retrieves one name card by its stable program ID.
 func (s *NameCardService) GetByProgramID(ctx context.Context, id ProgramID) (*NameCard, error) {
 	return s.repo.GetByProgramID(ctx, id)
 }
 
+// List retrieves the currently active name cards.
 func (s *NameCardService) List(ctx context.Context) ([]NameCard, error) {
 	return s.repo.List(ctx)
 }
 
+// Search filters active cards by name or program ID.
+// It uses repository-level search when available and otherwise filters the list in memory.
 func (s *NameCardService) Search(ctx context.Context, query string) ([]NameCard, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
@@ -67,10 +74,12 @@ func (s *NameCardService) Search(ctx context.Context, query string) ([]NameCard,
 	return filtered, nil
 }
 
+// ListArchive retrieves name cards that belong in the archive view.
 func (s *NameCardService) ListArchive(ctx context.Context) ([]NameCard, error) {
 	return s.repo.ListArchive(ctx)
 }
 
+// Update validates the replacement values before persisting the card change.
 func (s *NameCardService) Update(ctx context.Context, input *NameCard) (*NameCard, error) {
 	if input == nil {
 		return nil, ErrNameCardNil
@@ -86,14 +95,17 @@ func (s *NameCardService) Update(ctx context.Context, input *NameCard) (*NameCar
 	return s.repo.Update(ctx, card)
 }
 
+// Renew delegates renewal eligibility and persistence to the repository.
 func (s *NameCardService) Renew(ctx context.Context, id ProgramID) (*NameCard, error) {
 	return s.repo.Renew(ctx, id)
 }
 
+// Archive delegates the archive transition to the repository.
 func (s *NameCardService) Archive(ctx context.Context, id ProgramID) (*NameCard, error) {
 	return s.repo.Archive(ctx, id)
 }
 
+// Recover delegates recovery eligibility and persistence to the repository.
 func (s *NameCardService) Recover(ctx context.Context, id ProgramID) (*NameCard, error) {
 	return s.repo.Recover(ctx, id)
 }

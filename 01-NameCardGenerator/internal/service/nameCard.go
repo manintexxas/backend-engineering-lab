@@ -9,6 +9,7 @@ import (
 
 const lifecycleWindow = 7 * 24 * time.Hour
 
+// NameCard is the domain model for a member's name card and its lifecycle metadata.
 type NameCard struct {
 	UUID      string
 	ProgramID ProgramID
@@ -32,6 +33,7 @@ type NameCard struct {
 	DeletedAt     *time.Time
 }
 
+// newNameCard applies domain-level validation and fills the default photo path when needed.
 func newNameCard(
 	name Name,
 	birth *time.Time,
@@ -76,6 +78,7 @@ func newNameCard(
 	}, nil
 }
 
+// TAge calculates the card owner's age from the stored date of birth.
 func (n *NameCard) TAge() (int, error) {
 	if n.DateOfBirth == nil || n.DateOfBirth.After(time.Now()) {
 		return 0, ErrDateOfBirthInvalid
@@ -92,6 +95,7 @@ func (n *NameCard) TAge() (int, error) {
 	return age, nil
 }
 
+// StateAt returns the lifecycle state using the current time.
 func (n *NameCard) StateAt() State {
 	return n.StateAtTime(time.Now())
 }
@@ -122,12 +126,14 @@ func (n *NameCard) StateAtTime(now time.Time) State {
 	return StateNewCard
 }
 
+// CanRecoverAt reports whether the card is still inside its recovery window.
 func (n *NameCard) CanRecoverAt(now time.Time) bool {
 	return n.DeletedAt != nil &&
 		now.Before(n.DeletedAt.Add(lifecycleWindow)) &&
 		now.Before(n.ExpiresAt.Add(lifecycleWindow))
 }
 
+// CanRenewAt reports whether the card is eligible for renewal at the supplied time.
 func (n *NameCard) CanRenewAt(now time.Time) bool {
 	return n.DeletedAt == nil &&
 		!now.Before(n.ExpiresAt) &&

@@ -7,12 +7,16 @@ import (
 	"strings"
 )
 
+// DevelopmentCORS allows browser requests from local development origins.
+// It is development-only and is not a substitute for authentication or authorization.
 func DevelopmentCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		origin := strings.TrimSpace(r.Header.Get("Origin"))
+		// Validate the supplied Origin before reflecting it in CORS response headers.
+origin := strings.TrimSpace(r.Header.Get("Origin"))
 		allowed := isLocalDevelopmentOrigin(origin)
 
-		if r.Method == http.MethodOptions {
+		// A permitted preflight request is answered here without invoking the next handler.
+if r.Method == http.MethodOptions {
 			if !allowed {
 				http.Error(w, "CORS origin not allowed", http.StatusForbidden)
 				return
@@ -36,6 +40,7 @@ func DevelopmentCORS(next http.Handler) http.Handler {
 	})
 }
 
+// isLocalDevelopmentOrigin accepts HTTP origins on localhost or a loopback IP address.
 func isLocalDevelopmentOrigin(origin string) bool {
 	if origin == "" {
 		return false
