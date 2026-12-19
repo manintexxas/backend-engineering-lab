@@ -90,7 +90,7 @@ class _ListCardPageState extends State<ListCardPage> {
       _reload();
       _message(success);
     } catch (error) {
-      if (mounted) _message(readableError(error));
+      if (mounted) _message(readableError(error), isError: true);
     }
   }
 
@@ -131,10 +131,52 @@ class _ListCardPageState extends State<ListCardPage> {
     }
   }
 
-  void _message(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+  void _message(String message, {bool isError = false}) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final accent = isError ? colors.error : colors.primary;
+    final messenger = ScaffoldMessenger.of(context);
+
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: colors.surfaceContainerHigh,
+          elevation: 8,
+          margin: const EdgeInsets.all(UdsSpacing.md),
+          padding: const EdgeInsets.symmetric(
+            horizontal: UdsSpacing.md,
+            vertical: UdsSpacing.sm,
+          ),
+          duration: const Duration(seconds: 3),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(UdsRadius.md),
+            side: BorderSide(color: theme.dividerColor),
+          ),
+          content: Row(
+            children: [
+              Icon(
+                isError
+                    ? Icons.error_outline_rounded
+                    : Icons.check_circle_outline_rounded,
+                color: accent,
+                size: 20,
+              ),
+              const SizedBox(width: UdsSpacing.sm),
+              Expanded(
+                child: Text(
+                  message,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
   }
 
   @override
@@ -144,7 +186,8 @@ class _ListCardPageState extends State<ListCardPage> {
     return FutureBuilder<_ListCardData>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
@@ -466,7 +509,9 @@ class _CardRow extends StatelessWidget {
       ),
     );
 
-    final status = Container(
+    final status = AnimatedContainer(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeInOutCubic,
       padding: const EdgeInsets.symmetric(
         horizontal: UdsSpacing.sm,
         vertical: UdsSpacing.xs,
@@ -475,12 +520,25 @@ class _CardRow extends StatelessWidget {
         color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(UdsRadius.sm),
       ),
-      child: Text(
-        state.label,
-        textAlign: TextAlign.center,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w700,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.96, end: 1).animate(animation),
+            child: child,
+          ),
+        ),
+        child: Text(
+          state.label,
+          key: ValueKey(state),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     );
