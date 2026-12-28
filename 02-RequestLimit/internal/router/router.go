@@ -15,8 +15,8 @@ type Dependencies struct {
 
 func New(deps Dependencies) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/configuration", deps.GatekeeperHandler.GetConfiguration)
-	mux.HandleFunc("PATCH /api/v1/configuration", deps.GatekeeperHandler.UpdateConfiguration)
+	mux.HandleFunc("GET /api/v1/configurations", deps.GatekeeperHandler.GetConfiguration)
+	mux.HandleFunc("PATCH /api/v1/configurations", deps.GatekeeperHandler.UpdateConfiguration)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
