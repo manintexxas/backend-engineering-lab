@@ -1,67 +1,45 @@
-package gatekeeper
+// Package service applies Gatekeeper rules and coordinates repository operations.
+package service
 
 import (
 	"context"
 	"fmt"
 	"strings"
 
-	"02-RequestLimit/internal/repository/postgres"
+	domain "02-RequestLimit/internal/domain/gatekeeper"
 )
 
-type Service struct {
-	repository *Repository
-	appEnv     string
+type GatekeeperConfigurationRepository interface {
+	GetConfiguration(ctx context.Context) (*domain.Configuration, error)
+	UpdateConfiguration(ctx context.Context, update domain.ConfigurationUpdate) (*domain.Configuration, error)
 }
 
-func NewService(repository *Repository, appEnv string) (*Service, error) {
-	if repository == nil {
-		return nil, ErrRepoIsNil
-	}
-
-	return &Service{
-		repository: repository,
-		appEnv:     strings.TrimSpace(appEnv),
-	}, nil
+type GatekeeperService struct {
+	repository GatekeeperConfigurationRepository
+	appEnv string
 }
 
-func (s *Service) GetConfiguration(ctx context.Context) (*Configuration, error) {
-	return s.repository.GetConfiguration(ctx)
+func NewGatekeeperService(repository GatekeeperConfigurationRepository, appEnv string) (*GatekeeperService, error) {
+	if repository == nil { return nil, ErrGatekeeperRepositoryNil }
+	return &GatekeeperService{repository: repository, appEnv: strings.TrimSpace(appEnv)}, nil
 }
 
-func (s *Service) UpdateConfiguration(ctx context.Context, update ConfigurationUpdate) (*Configuration, error) {
-	if s.appEnv != "development" {
-		return nil, ErrDevelopmentOnly
-	}
-
-	if update.IsEmpty() {
-		return nil, ErrEmptConfigurationUpdate
-	}
-
-	if update.IPLimit != nil && *update.IPLimit <= 0 {
-		return nil, ErrInvalidIPLimit
-	}
-
-	if update.AccountLimit != nil && *update.AccountLimit <= 0 {
-		return nil, ErrInvalidAccountLimit
-	}
-
-	if update.WindowDuration != nil &&
-		*update.WindowDuration <= 0 {
-		return nil, ErrInvalidWindowDuration
-	}
-
-	if update.RejectionMessage != nil && strings.TrimSpace(*update.RejectionMessage) == "" {
-		return nil, ErrInvalidRejectionMessage
-	}
-
-	configuration, err := s.repository.UpdateConfiguration(ctx, update)
-
-	if err != nil {
-		return nil, fmt.Errorf("update gatekeeper configuration: %w",
-			err,
-		)
-	}
-
+func (s *GatekeeperService) GetConfiguration(ctx context.Context) (*domain.Configuration, error) {
+	configuration, err := s.repository.GetConfiguration(ctx)
+	if err != nil { return nil, fmt.Errorf("get Gatekeeper configuration: %w", err) }
 	return configuration, nil
+}
 
+func (s *GatekeeperService) UpdateConfiguration(ctx context.Context, update domain.ConfigurationUpdate) (*domain.Configuration, error) {
+	if s.appEnv != "development" { return nil, ErrConfigurationUpdateDevelopmentOnly }
+	if update.IsEmpty() { return nil, domain.ErrEmptyConfigurationUpdate }
+	if update.IPLimit != nil && *update.IPLimit <= 0 { return nil, domain.ErrInvalidIPLimit }
+	if update.AccountLimit != nil && *update.AccountLimit <= 0 { return nil, domain.ErrInvalidAccountLimit }
+	if update.WindowDuration != nil && *update.WindowDuration <= 0 { return nil, domain.ErrInvalidWindowDuration }
+	if update.RejectionMessage != nil && strings.TrimSpace(*update.RejectionMessage) == "" {
+		return nil, domain.ErrInvalidRejectionMessage
+	}
+	configuration, err := s.repository.UpdateConfiguration(ctx, update)
+	if err != nil { return nil, fmt.Errorf("update Gatekeeper configuration: %w", err) }
+	return configuration, nil
 }

@@ -1,8 +1,6 @@
-// Defines errors for invalid database setup dependencies.
+// Package database declares errors for database initialization.
 package database
 
-import "fmt"
+import "errors"
 
-var (
-	ErrDBConfigInvalid = fmt.Errorf("database config is nil")
-)
+var ErrDBConfigInvalid = errors.New("database config is nil")
